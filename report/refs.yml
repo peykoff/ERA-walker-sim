@@ -1,0 +1,11 @@
+esa:
+  type: web
+  title: European Robotic Arm
+  author: European Space Agency
+  url: https://www.esa.int/Our_Activities/Human_Spaceflight/International_Space_Station/European_Robotic_Arm
+
+wiki:
+  type: web
+  title: European Robotic Arm
+  author: Wikipedia
+  url: https://en.wikipedia.org/wiki/European_Robotic_Arm

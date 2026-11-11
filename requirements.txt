@@ -1,0 +1,8 @@
+# Versions of the course virtual environment (rca-venv), Python 3.12. The report needs Typst, the 3D models Blender.
+numpy==2.5.3
+scipy==1.18.1
+matplotlib==3.10.3
+roboticstoolbox-python==1.4.3
+spatialmath-python==1.1.17
+spatialgeometry==1.4.0
+swift-sim==2.0.0

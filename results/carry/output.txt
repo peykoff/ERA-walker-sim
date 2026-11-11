@@ -1,0 +1,12 @@
+ # action  target (m, deg)            final error  min clearance  max cond(J)
+ 1   pick          payload      0.001 mm  0.000 deg         0.60 m         27.0
+ 2  place           0.5,45      0.001 mm  0.000 deg         0.51 m         17.5
+ 3   step          -1.0,90      0.001 mm  0.000 deg         0.45 m         17.5
+ 4   pick          payload      0.001 mm  0.000 deg         0.35 m         10.5
+ 5  place           3.5,45      0.000 mm  0.000 deg         0.35 m          9.7
+ 6   step           2.0,90      0.001 mm  0.000 deg         0.35 m          9.7
+ 7   pick          payload      0.001 mm  0.000 deg         0.39 m         16.4
+ 8  place            5.5,0      0.000 mm  0.000 deg         0.50 m         16.5
+total time: 9.0 min
+payload moved 8.16 m from where it started
+figures saved in results/carry/

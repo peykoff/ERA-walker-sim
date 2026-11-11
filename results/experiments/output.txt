@@ -1,0 +1,53 @@
+
+== 1. Gain: error at the end of the lift [mm]  (v = 3 cm/s, dt = 0.1 s, no speed limit)
+lambda [1/s]                 0.25      0.5        1        2        5       10       15       19
+predicted v/lambda        120.000   60.000   30.000   15.000    6.000    3.000    2.000    1.579
+feedback only             117.756   59.770   29.897   14.950    5.980    2.990    1.993    1.574
+feedback + feedforward      0.220    0.102    0.048    0.024    0.009    0.005    0.003    0.002
+
+stability: error after 3 s, starting from 10 mm  (predicted: 10 * |1 - lambda dt|^30)
+  lambda dt = 0.3:  measured  0.0002254 mm   predicted  0.0002254 mm
+  lambda dt = 1.5:  measured  9.312e-09 mm   predicted  9.313e-09 mm
+  lambda dt = 1.9:  measured     0.4239 mm   predicted     0.4239 mm
+  lambda dt = 2.1:  measured      175.6 mm   predicted      174.5 mm
+
+== 2. Feedforward: one step, lambda = 1 1/s
+                          lag lift  lag approach  at latch  time to 1 mm
+feedback only              29.90mm       29.94mm   1.269mm         > 3 s
+feedback + feedforward      0.05mm        0.01mm   0.000mm         0.0 s
+predicted (no feedforward): lag 30 mm, at the latch 1.27 mm, time to 1 mm 3.2 s
+
+== 3. Damping: straight line along the module, base at s = -4 m, joint limit 0.05 rad/s
+the elbow becomes straight at s = 4.63 m (distance 8.63 m); reach limit 2c + 2L: s = 5.59 m
+ sigma^2  min s(J)  max |qd| asked  bound |v|/2sigma  max err s<4  limit hit at   max err
+       0     0.000   4747.303rad/s                 -       0.13mm        4.19 m    1437mm
+   0.001     0.000      3.756rad/s            40.617       0.17mm        4.19 m    1970mm
+    0.01     0.002      1.400rad/s             8.328       0.52mm        4.20 m    1211mm
+     0.1     0.002      0.373rad/s             1.643       3.79mm        4.27 m     598mm
+
+== 4. Noise on the joint speeds, std 0.002 rad/s (4 % of the speed limit)
+closed loop (λ = 1)    RMS error    3.00 mm   at the latches:    2.1    2.8    3.5    1.0    2.6 mm
+                       predicted RMS  3.14 mm  (||J_pos||_F = 6.8 m)
+open loop (λ = 0)      RMS error   17.64 mm   at the latches:   21.7   56.1   13.3   31.7   22.2 mm
+                       predicted at the latches:   32.8   43.0   36.7   36.2   39.5 mm
+                       RMS at the latches over 8 more runs:   64.1   26.6   29.5   31.6   43.9 mm
+
+== 5. Encoder noise 0.0001 rad, 16 steps around the module (two turns), 4 runs each
+                            latch error, steps 1-4   steps 13-16   true base off the fixture
+latch aligns the gripper                    0.16mm        0.19mm                      0.00mm
+latch does not align                        0.22mm        0.80mm                      0.81mm
+latch that does not align: the error grows like N^0.69
+
+== 6. Reach from a base at phi = 90 deg (long module, grid 0.5 m x 15 deg)
+fixtures: 581 good, 13 only near a singularity (cond > 50), 205 only with the arm through the module, 185 out of reach
+along phi = 90: good from |ds| = 1.0 to 8.5 m (predicted limit 2c + 2L = 9.6 m)
+same s, other angles: -180, -165, -150, -135, -120, -105, -60, -45, -30, -15, 0, 15, 30, 45, 60, 120, 135, 150, 165 deg are good
+
+== 7. Transfer between fixtures, default walk (5 steps)
+                    time  min clearance  max cond(J)  max |qd|/limit  gripper path  joint motion  max latch err
+joint space        4.9min         0.33 m        10557             0.8        36.1 m      44.5 rad        0.00 mm
+                min clearance per step:  0.37  0.33  0.35  0.41  0.35 m
+Cartesian line     8.6min         0.07 m           63            29.2        28.1 m      47.7 rad        0.00 mm
+                min clearance per step:  0.60  0.26  0.07  0.31  0.09 m
+
+figures and summary.txt saved in /Users/peykoff/Desktop/SUPSI/Year3/FifthSem/RobotControl/Project/era_walker/results/experiments/
