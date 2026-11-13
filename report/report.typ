@@ -304,13 +304,14 @@ around it.
 $15 degree$ (984 fixtures). For each: inverse kinematics from 15 seeds, keep the solutions clear
 of the module by 0.3 m and the best $"cond"(J)$.
 
-*Result.* @fig-reach. 581 fixtures can be held well, 13 only near a singularity, 205 only with
+*Result.* @fig-reach. 580 fixtures can be held well, 14 only near a singularity, 205 only with
 the arm through the module, 185 are out of reach. Along $phi = 90 degree$ the good fixtures go
 from 1 m to 8.5 m from the base, as predicted (8.6 m), and solutions with a straight elbow exist
 up to 9.5 m. The band around $phi = -90 degree$ (the far side) is mostly unreachable without
 touching the module, except close to the base where the arm can reach around. This map is what a
 planner would use to choose the next fixture. The map is computed with random seeds: a few
-isolated grey cells are seeds that missed a good solution.
+isolated grey cells are seeds that missed a good solution. All the random numbers, including the
+restarts of the inverse kinematics, come from fixed seeds, so the map is the same at every run.
 
 #fig("/results/experiments/6_reach.png", [Fixtures that the free gripper can hold from a base
 at $phi = 90 degree$ (black square).]) <fig-reach>

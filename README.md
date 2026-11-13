@@ -38,7 +38,9 @@ The route is a list of actions:
 
 `--payload "s,phi"` puts a payload on a fixture at the start, `--start "s,phi s,phi"` sets the
 fixtures of the base and of the free gripper. `--carry` is a shortcut for
-`--payload "-2.5,45" --route "pick place:0.5,45 -1,90 pick place:3.5,45 2,90 pick place:5.5,0"`.
+`--payload=-2.5,45 --route "pick place:0.5,45 -1,90 pick place:3.5,45 2,90 pick place:5.5,0"`.
+A value that starts with `-` must be written with `=` (`--payload=-2.5,45`, `--start="-4,90 -1,90"`),
+otherwise it is read as an option.
 
 Other options: `--gain`, `--no-feedforward`, `--damping`, `--qd-limit`, `--noise`, `--dt`,
 `--speedup`, `--simple`, `--iss`, `--show`, `--out`.

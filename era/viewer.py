@@ -12,21 +12,14 @@ There are two layouts (class Scene): the module alone at 1:10, or the module in 
 the International Space Station at 1:40 (meshes/iss.glb, made by blender/build_iss.py).
 """
 
-from __future__ import annotations
-
-from dataclasses import dataclass, field
 from pathlib import Path
-from typing import List, Optional, Tuple
 
 import numpy as np
 import spatialgeometry as sg
 import spatialmath as sm
 import swift
 
-from .arm import EraArm
-from .payload import Payload
-from .station import Station
-from .walker import PHASES, WalkLog
+from .walker import PHASES
 
 COLOR_STATION = (0.80, 0.82, 0.85, 1.0)
 COLOR_LIMB = (0.95, 0.95, 0.93, 1.0)
@@ -43,7 +36,6 @@ MESH_STATION = (13.0, 2.1)             # length, radius
 MESH_PAYLOAD = (1.0, 1.0, 0.8)
 
 
-@dataclass
 class Scene:
     """How the world (the frame of the module, in meters) is drawn in Swift.
 
@@ -51,39 +43,54 @@ class Scene:
     given as offsets from the center, in the Swift scene.
     """
 
-    scale: float
-    center: np.ndarray                                        # where the center of the module is drawn
-    axes: np.ndarray = field(default_factory=lambda: np.eye(3))   # the world axes, in the Swift scene
-    camera: Tuple[tuple, tuple] = ((0.75, 1.2, 0.7), (0.0, 0.0, 0.15))   # eye, target
-    sun: tuple = (1.0, 1.2, 1.25)                             # light that casts the shadows
-    fill: tuple = (-0.8, 1.2, -0.35)                          # second light, no shadows
+    def __init__(self, scale, center, axes=None, camera=((0.75, 1.2, 0.7), (0.0, 0.0, 0.15)),
+                 sun=(1.0, 1.2, 1.25), fill=(-0.8, 1.2, -0.35)):
+        if axes is None:
+            axes = np.eye(3)
+        self.scale = scale
+        self.center = center    # where the center of the module is drawn
+        self.axes = axes        # the world axes, in the Swift scene
+        self.camera = camera    # (eye, target)
+        self.sun = sun          # light that casts the shadows
+        self.fill = fill        # second light, no shadows
 
-    def point(self, p: np.ndarray) -> np.ndarray:
+    def point(self, p):
         """World position [m] -> position in the Swift scene."""
         return self.scale * self.axes @ np.asarray(p) + self.center
 
-    def pose(self, T: np.ndarray = np.eye(4)) -> sm.SE3:
-        """World frame (4 x 4) -> pose in the Swift scene."""
-        return sm.SE3.Rt(self.axes @ T[:3, :3], self.point(T[:3, 3]), check=False)
+    def pose(self, T=None):
+        """World frame (4 x 4, identity if not given) -> pose in the Swift scene."""
+        if T is None:
+            T = np.eye(4)
+        R = self.axes @ T[:3, :3]
+        return sm.SE3.Rt(R, self.point(T[:3, 3]), check=False)
 
-    def segment(self, p0: np.ndarray, p1: np.ndarray) -> sm.SE3:
+    def segment(self, p0, p1):
         """Pose in the Swift scene of a cylinder (axis = local z, centered) that joins p0 and p1."""
-        p0, p1 = self.point(p0), self.point(p1)
+        p0 = self.point(p0)
+        p1 = self.point(p1)
         z = (p1 - p0) / np.linalg.norm(p1 - p0)
-        helper = np.array([1.0, 0, 0]) if abs(z[0]) < 0.9 else np.array([0, 1.0, 0])
+        # x: any direction perpendicular to z
+        if abs(z[0]) < 0.9:
+            helper = np.array([1.0, 0, 0])
+        else:
+            helper = np.array([0, 1.0, 0])
         x = np.cross(helper, z)
         x /= np.linalg.norm(x)
-        return sm.SE3.Rt(np.column_stack([x, np.cross(z, x), z]), (p0 + p1) / 2)
+        y = np.cross(z, x)
+        return sm.SE3.Rt(np.column_stack([x, y, z]), (p0 + p1) / 2)
 
-    def mesh(self, part: str, T: np.ndarray = np.eye(4), scale=(1.0, 1.0, 1.0)) -> sg.Mesh:
+    def mesh(self, part, T=None, scale=(1.0, 1.0, 1.0)):
         """A part made with Blender, at the world frame T."""
-        return sg.Mesh(filename=str(MESH_DIR / f"{part}.glb"), scale=[self.scale * v for v in scale], pose=self.pose(T))
+        size = [self.scale * scale[0], self.scale * scale[1], self.scale * scale[2]]
+        return sg.Mesh(filename=str(MESH_DIR / f"{part}.glb"), scale=size, pose=self.pose(T))
 
-    def lights(self) -> list:
+    def lights(self):
         """Lights on the side of the camera (the default ones of Swift light the -y side)."""
-        return [swift.HemisphereLight(sky_color=(0.45, 0.45, 0.45), ground_color=(0.13, 0.13, 0.2)),
-                swift.DirectionalLight(position=self.center + self.sun, target=self.center, intensity=1.35),
-                swift.DirectionalLight(position=self.center + self.fill, target=self.center, cast_shadow=False)]
+        sky = swift.HemisphereLight(sky_color=(0.45, 0.45, 0.45), ground_color=(0.13, 0.13, 0.2))
+        sun = swift.DirectionalLight(position=self.center + self.sun, target=self.center, intensity=1.35)
+        fill = swift.DirectionalLight(position=self.center + self.fill, target=self.center, cast_shadow=False)
+        return [sky, sun, fill]
 
 
 # The module alone, lying along x at 1:10. The camera is on the +y side, where the default routes go.
@@ -109,45 +116,77 @@ class _MeshArm:
     where it was (`swapped`).
     """
 
-    def __init__(self, scene: Scene, arm: EraArm, q: np.ndarray, base: sm.SE3) -> None:
-        self.scene, self.arm = scene, arm
-        other_end = [(sm.SE3(0, 0, length) * sm.SE3.Ry(np.pi)).A for length in arm.body_lengths[4:]]
-        self.offsets = {False: [np.eye(4)] * 4 + other_end}
-        self.offsets[True] = [offset @ sm.SE3.Rz(np.pi).A for offset in self.offsets[False]]
-        self.shapes = [scene.mesh(part, T) for part, T in zip(BODY_PARTS, self.frames(q, base))]
+    def __init__(self, scene, arm, q, base):
+        self.scene = scene
+        self.arm = arm
+        # pose of each part in the frame of its body: the first four parts are drawn as they
+        # are, the last four are turned and attached by their other end
+        self.offsets = []
+        for i in range(4):
+            self.offsets.append(np.eye(4))
+        for length in arm.body_lengths[4:]:
+            self.offsets.append((sm.SE3(0, 0, length) * sm.SE3.Ry(np.pi)).A)
+        # the same, after a base swap
+        self.offsets_swapped = []
+        for offset in self.offsets:
+            self.offsets_swapped.append(offset @ sm.SE3.Rz(np.pi).A)
 
-    def frames(self, q: np.ndarray, base: sm.SE3, swapped: bool = False) -> List[np.ndarray]:
+        frames = self.frames(q, base)
+        self.shapes = []
+        for i in range(len(BODY_PARTS)):
+            self.shapes.append(scene.mesh(BODY_PARTS[i], frames[i]))
+
+    def frames(self, q, base, swapped=False):
         """World frames of the 8 parts."""
-        return [T @ offset for T, offset in zip(self.arm.link_frames(q, base), self.offsets[swapped])]
+        if swapped:
+            offsets = self.offsets_swapped
+        else:
+            offsets = self.offsets
+        body_frames = self.arm.link_frames(q, base)
+        frames = []
+        for i in range(len(body_frames)):
+            frames.append(body_frames[i] @ offsets[i])
+        return frames
 
-    def update(self, q: np.ndarray, base: sm.SE3, swapped: bool = False) -> None:
-        for shape, T in zip(self.shapes, self.frames(q, base, swapped)):
-            shape.T = self.scene.pose(T)
+    def update(self, q, base, swapped=False):
+        frames = self.frames(q, base, swapped)
+        for i in range(len(self.shapes)):
+            self.shapes[i].T = self.scene.pose(frames[i])
 
 
 class _CylinderArm:
     """The arm drawn without 3D models: one cylinder per straight segment."""
 
-    def __init__(self, scene: Scene, arm: EraArm, q: np.ndarray, base: sm.SE3) -> None:
-        self.scene, self.arm = scene, arm
+    def __init__(self, scene, arm, q, base):
+        self.scene = scene
+        self.arm = arm
         sk = arm.skeleton(q, base)
+        lengths = np.linalg.norm(np.diff(sk, axis=0), axis=1)
         self.shapes = []
-        for i, length in enumerate(np.linalg.norm(np.diff(sk, axis=0), axis=1)):
-            limb = length > 1.0
-            self.shapes.append(sg.Cylinder(radius=scene.scale * (0.12 if limb else 0.16), length=scene.scale * float(length),
-                                           pose=scene.segment(sk[i], sk[i + 1]),
-                                           color=COLOR_LIMB if limb else COLOR_WRIST))
+        for i in range(len(lengths)):
+            if lengths[i] > 1.0:     # a limb
+                radius = 0.12
+                color = COLOR_LIMB
+            else:                    # a part of a wrist
+                radius = 0.16
+                color = COLOR_WRIST
+            cylinder = sg.Cylinder(radius=scene.scale * radius, length=scene.scale * float(lengths[i]),
+                                   pose=scene.segment(sk[i], sk[i + 1]), color=color)
+            self.shapes.append(cylinder)
 
-    def update(self, q: np.ndarray, base: sm.SE3, swapped: bool = False) -> None:
+    def update(self, q, base, swapped=False):
         sk = self.arm.skeleton(q, base)
-        for i, shape in enumerate(self.shapes):
-            shape.T = self.scene.segment(sk[i], sk[i + 1])
+        for i in range(len(self.shapes)):
+            self.shapes[i].T = self.scene.segment(sk[i], sk[i + 1])
 
 
 class SwiftWalkReplay:
-    def __init__(self, log: WalkLog, arm: EraArm, station: Station, payload: Optional[Payload] = None, browser: Optional[str] = None,
-                 speedup: float = 20.0, headless: bool = False, meshes: bool = True, iss: bool = False) -> None:
-        self.log, self.arm, self.station, self.payload = log, arm, station, payload
+    def __init__(self, log, arm, station, payload=None, browser=None, speedup=20.0,
+                 headless=False, meshes=True, iss=False):
+        self.log = log
+        self.arm = arm
+        self.station = station
+        self.payload = payload
         self.browser = browser
         self.headless = headless
         self.speedup = speedup    # the real arm is slow: play faster than real time
@@ -155,17 +194,24 @@ class SwiftWalkReplay:
         self.iss = iss and (MESH_DIR / "iss.glb").exists()   # the station around the module
         if iss and not self.iss:
             print("meshes/iss.glb is missing (see blender/build_iss.py): the module is shown alone")
-        self.scene = ON_ISS if self.iss else CLOSE_UP
+        if self.iss:
+            self.scene = ON_ISS
+        else:
+            self.scene = CLOSE_UP
 
     # ------------------------------------------------------------------ what is drawn
     def _station_shape(self):
-        st, sc = self.station, self.scene
+        st = self.station
+        sc = self.scene
         if self.meshes:
-            return sc.mesh("module", scale=(st.length / MESH_STATION[0], st.radius / MESH_STATION[1], st.radius / MESH_STATION[1]))
+            # the mesh has the default size: stretch it to the size of this station
+            along = st.length / MESH_STATION[0]
+            across = st.radius / MESH_STATION[1]
+            return sc.mesh("module", scale=(along, across, across))
         return sg.Cylinder(radius=sc.scale * st.radius, length=sc.scale * st.length,
                            pose=sc.pose(sm.SE3.Ry(np.pi / 2).A), color=COLOR_STATION)
 
-    def _fixture_shape(self, fx: sm.SE3):
+    def _fixture_shape(self, fx):
         sc = self.scene
         if self.meshes:
             return sc.mesh("fixture", fx.A)
@@ -173,12 +219,15 @@ class SwiftWalkReplay:
 
     def _payload_shape(self):
         size = self.payload.size
+        frame = self._payload_frame(0)
         if self.meshes:
-            return self.scene.mesh("payload", self._payload_frame(0), scale=[v / m for v, m in zip(size, MESH_PAYLOAD)])
-        return sg.Cuboid(scale=[self.scene.scale * v for v in size], pose=self.scene.pose(self._payload_frame(0)),
+            stretch = [size[0] / MESH_PAYLOAD[0], size[1] / MESH_PAYLOAD[1], size[2] / MESH_PAYLOAD[2]]
+            return self.scene.mesh("payload", frame, scale=stretch)
+        s = self.scene.scale
+        return sg.Cuboid(scale=[s * size[0], s * size[1], s * size[2]], pose=self.scene.pose(frame),
                          color=COLOR_PAYLOAD)
 
-    def _payload_frame(self, k: int) -> np.ndarray:
+    def _payload_frame(self, k):
         """World frame of the drawing of the payload (its frame is on the bottom face, a Cuboid is centered)."""
         A = self.log.payload[k].copy()
         if not self.meshes:
@@ -186,20 +235,30 @@ class SwiftWalkReplay:
         return A
 
     # ------------------------------------------------------------------ replay
-    def play(self) -> None:
-        log, arm = self.log, self.arm
-        env = swift.Swift()
+    def play(self):
+        log = self.log
+        arm = self.arm
         scene = self.scene
+        env = swift.Swift()
         env.launch(realtime=not self.headless, browser=self.browser, headless=self.headless, lights=scene.lights())
         env.set_camera_pose(scene.center + scene.camera[0], scene.center + scene.camera[1])
 
+        # the station and the fixtures
         if self.iss:
             env.add(scene.mesh("iss"))
         env.add(self._station_shape())
         first_tip = arm.fkine(log.q[0], log.bases[0]) * arm.FLIP
-        for fx in [log.bases[0], first_tip] + list(log.targets):
+        fixtures = [log.bases[0], first_tip]
+        for target in log.targets:
+            fixtures.append(target)
+        for fx in fixtures:
             env.add(self._fixture_shape(fx))
-        drawing = (_MeshArm if self.meshes else _CylinderArm)(scene, arm, log.q[0], log.bases[0])
+
+        # the arm, the payload and a line of text
+        if self.meshes:
+            drawing = _MeshArm(scene, arm, log.q[0], log.bases[0])
+        else:
+            drawing = _CylinderArm(scene, arm, log.q[0], log.bases[0])
         for shape in drawing.shapes:
             env.add(shape)
         box = None
@@ -210,15 +269,23 @@ class SwiftWalkReplay:
         env.add(label)
 
         # how many times the base was swapped before each action (odd = the arm stands on its other end)
-        swaps = np.concatenate([[0], np.cumsum([kind == "step" for kind in log.kinds])])
+        swaps = [0]
+        for kind in log.kinds:
+            if kind == "step":
+                swaps.append(swaps[-1] + 1)
+            else:
+                swaps.append(swaps[-1])
+
         dt = log.t[1] - log.t[0]
-        stride = max(1, int(round(self.speedup * 0.05 / dt)))   # about 20 frames per second
+        stride = max(1, int(round(self.speedup * 0.05 / dt)))   # samples per frame: about 20 frames per second
         for k in range(0, len(log), stride):
-            drawing.update(log.q[k], log.bases[log.step[k]], swapped=bool(swaps[log.step[k]] % 2))
+            action = log.step[k]
+            swapped = swaps[action] % 2 == 1
+            drawing.update(log.q[k], log.bases[action], swapped=swapped)
             if box is not None:
                 box.T = scene.pose(self._payload_frame(k))
-            label.label = (f"t = {log.t[k]:.0f} s | action {log.step[k] + 1}/{len(log.bases)} "
-                           f"({log.kinds[log.step[k]]}): {PHASES[log.phase[k]]} | "
+            label.label = (f"t = {log.t[k]:.0f} s | action {action + 1}/{len(log.bases)} "
+                           f"({log.kinds[action]}): {PHASES[log.phase[k]]} | "
                            f"error {1000 * log.err_pos[k]:.2f} mm | clearance {log.clearance[k]:.2f} m")
             env.step(stride * dt / self.speedup)
         if not self.headless:

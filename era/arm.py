@@ -12,10 +12,6 @@ The pose of the base in the world is NOT stored in the toolbox robot: it is pass
 explicitly to every method, because it changes at every step of the walk.
 """
 
-from __future__ import annotations
-
-from typing import Tuple
-
 import numpy as np
 import roboticstoolbox as rtb
 import spatialmath as sm
@@ -33,8 +29,11 @@ class EraArm:
     # Two grippers that face each other have opposite z axes: tip frame = fixture frame * FLIP
     FLIP = sm.SE3.Rx(np.pi)
 
-    def __init__(self) -> None:
-        a, b, c, L = self.WRIST_A, self.WRIST_B, self.WRIST_C, self.LIMB
+    def __init__(self):
+        a = self.WRIST_A
+        b = self.WRIST_B
+        c = self.WRIST_C
+        L = self.LIMB
         self.ets = (ET.tz(a) * ET.Rz() * ET.tz(b) * ET.Ry() * ET.tz(c) * ET.Rx()
                     * ET.tz(L) * ET.Rx() * ET.tz(L)
                     * ET.Rx() * ET.tz(c) * ET.Ry() * ET.tz(b) * ET.Rz() * ET.tz(a))
@@ -42,22 +41,33 @@ class EraArm:
         self.length = 2 * (a + b + c + L)
 
     # ------------------------------------------------------------------ kinematics
-    def fkine(self, q: np.ndarray, base: sm.SE3) -> sm.SE3:
+    def fkine(self, q, base):
         """Pose of the free gripper in the world frame."""
         return base * self.robot.fkine(q)
 
-    def jacobian(self, q: np.ndarray, base: sm.SE3) -> np.ndarray:
-        """Geometric Jacobian (6 x 7) of the free gripper, expressed in the world frame."""
+    def jacobian(self, q, base):
+        """Geometric Jacobian (6 x 7) of the free gripper, expressed in the world frame.
+
+        The toolbox gives it in the base frame: both the linear part (rows 0-2) and the
+        angular part (rows 3-5) are rotated into the world frame.
+        """
         J = self.robot.jacob0(q)
         R = base.R
-        return np.vstack([R @ J[:3], R @ J[3:]])
+        linear = R @ J[:3]
+        angular = R @ J[3:]
+        return np.vstack([linear, angular])
 
-    def ikine(self, T_world: sm.SE3, base: sm.SE3, q0: np.ndarray):
-        """Numerical inverse kinematics (Levenberg-Marquardt, as in the notebooks)."""
-        return self.robot.ikine_LM(base.inv() * T_world, q0=q0, joint_limits=False)
+    def ikine(self, T_world, base, q0):
+        """Numerical inverse kinematics (Levenberg-Marquardt, as in the notebooks).
+
+        When a search from q0 fails, the solver restarts from random postures. Its random
+        generator is seeded, so the same call always gives the same answer.
+        """
+        T_in_base = base.inv() * T_world
+        return self.robot.ikine_LM(T_in_base, q0=q0, joint_limits=False, seed=0)
 
     # ------------------------------------------------------------------ walking
-    def swap(self, q: np.ndarray, base: sm.SE3) -> Tuple[np.ndarray, sm.SE3]:
+    def swap(self, q, base):
         """Swap base and tip: same physical posture, seen from the other end.
 
         The joints are read in the reverse order. The three pitch joints change sign because
@@ -70,12 +80,15 @@ class EraArm:
 
     # ------------------------------------------------------------------ geometry
     @property
-    def body_lengths(self) -> list:
+    def body_lengths(self):
         """Length along z of the 8 rigid bodies, from the base gripper to the free gripper."""
-        a, b, c, L = self.WRIST_A, self.WRIST_B, self.WRIST_C, self.LIMB
+        a = self.WRIST_A
+        b = self.WRIST_B
+        c = self.WRIST_C
+        L = self.LIMB
         return [a, b, c, L, L, c, b, a]
 
-    def link_frames(self, q: np.ndarray, base: sm.SE3) -> np.ndarray:
+    def link_frames(self, q, base):
         """World frames (8 x 4 x 4) of the 8 rigid bodies.
 
         Body 0 is the base gripper (its frame is the base). The frame of body i is on joint i,
@@ -93,7 +106,7 @@ class EraArm:
                 T = T @ et.A()
         return np.array(frames)
 
-    def skeleton(self, q: np.ndarray, base: sm.SE3) -> np.ndarray:
+    def skeleton(self, q, base):
         """World positions of the 9 points that join the 8 straight segments of the arm."""
         T = base.A.copy()
         points = [T[:3, 3].copy()]
@@ -107,11 +120,14 @@ class EraArm:
                 points.append(T[:3, 3].copy())
         return np.array(points)
 
-    def body_points(self, q: np.ndarray, base: sm.SE3, spacing: float = 0.25,
-                    skip_ends: float = 0.6) -> np.ndarray:
-        """Points sampled along the arm, without the two grippers (they touch the station by design)."""
+    def body_points(self, q, base, spacing=0.25, skip_ends=0.6):
+        """Points sampled along the arm, every `spacing` meters, without the two grippers
+        (the last `skip_ends` meters at each end touch the station by design)."""
         sk = self.skeleton(q, base)
-        seg = np.linalg.norm(np.diff(sk, axis=0), axis=1)
-        arc = np.concatenate([[0.0], np.cumsum(seg)])
+        segment_lengths = np.linalg.norm(np.diff(sk, axis=0), axis=1)
+        arc = np.concatenate([[0.0], np.cumsum(segment_lengths)])    # distance from the base along the arm
         s = np.arange(skip_ends, arc[-1] - skip_ends + 1e-9, spacing)
-        return np.column_stack([np.interp(s, arc, sk[:, i]) for i in range(3)])
+        x = np.interp(s, arc, sk[:, 0])
+        y = np.interp(s, arc, sk[:, 1])
+        z = np.interp(s, arc, sk[:, 2])
+        return np.column_stack([x, y, z])

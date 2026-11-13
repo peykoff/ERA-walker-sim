@@ -52,7 +52,7 @@ Every latch within 0.001 mm and $0.000 degree$; the arm stays at least 0.33 m fr
     [5], [Do errors pile up over 16 steps?], [yes with dead reckoning (wrong: the loop is closed on the estimate); yes if the latch does not align],
       [aligning latch: flat 0.16--0.19 mm; non-aligning: 0.22 $->$ 0.80 mm, like $N^(0.69)$],
     [6], [Which fixtures can be held from one base?], [reach $2c + 2L = 9.6$ m (real ERA 9.7 m), good up to 8.6 m],
-      [good up to 8.5 m along the module; 581 of 984 fixtures good, the far side needs the arm through the module],
+      [good up to 8.5 m along the module; 580 of 984 fixtures good, the far side needs the arm through the module],
     [7], [Joint-space vs Cartesian transfer], [straight line shorter but blind to the rest of the arm],
       [22 % shorter path, 75 % slower (speeds clipped), arm 7 cm from the module vs 0.33 m]),
   caption: [The seven experiments (`python experiments.py`, about 5 minutes).],

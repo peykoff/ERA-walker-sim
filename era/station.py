@@ -1,34 +1,33 @@
 """The station module: a cylinder with fixtures (base points) where the arm can latch."""
 
-from __future__ import annotations
-
-from dataclasses import dataclass
-
 import numpy as np
 import spatialmath as sm
 
 
-@dataclass
 class Station:
     """Cylinder along the world x axis, centered at the origin (size of Nauka: about 4.2 x 13 m)."""
 
-    radius: float = 2.1
-    length: float = 13.0
+    def __init__(self, radius=2.1, length=13.0):
+        self.radius = radius
+        self.length = length
 
-    def fixture(self, s: float, phi_deg: float) -> sm.SE3:
+    def fixture(self, s, phi_deg):
         """Frame of a fixture at `s` meters along the axis and `phi` degrees around it.
 
         z = outward normal of the surface, x = axis of the cylinder.
         """
         phi = np.deg2rad(phi_deg)
-        n = np.array([0.0, np.cos(phi), np.sin(phi)])
-        x = np.array([1.0, 0.0, 0.0])
-        R = np.column_stack([x, np.cross(n, x), n])
-        return sm.SE3.Rt(R, np.array([s, 0.0, 0.0]) + self.radius * n)
+        normal = np.array([0.0, np.cos(phi), np.sin(phi)])
+        x_axis = np.array([1.0, 0.0, 0.0])
+        y_axis = np.cross(normal, x_axis)
+        R = np.column_stack([x_axis, y_axis, normal])
+        position = np.array([s, 0.0, 0.0]) + self.radius * normal
+        return sm.SE3.Rt(R, position)
 
-    def distance(self, points: np.ndarray) -> np.ndarray:
-        """Signed distance of points from the surface of the module (negative = inside)."""
+    def distance(self, points):
+        """Signed distance of points (N x 3) from the surface of the module (negative = inside)."""
         points = np.atleast_2d(points)
+        # how far each point is outside the curved surface (dr) and beyond the ends (dx)
         dr = np.hypot(points[:, 1], points[:, 2]) - self.radius
         dx = np.abs(points[:, 0]) - self.length / 2
         outside = np.hypot(np.maximum(dr, 0), np.maximum(dx, 0))

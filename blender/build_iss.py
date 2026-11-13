@@ -40,37 +40,42 @@ PIRS = "_3_Pirs_Docking_Compartment__DC__and_Airlock"
 PORT = Vector((0.0, 0.535, -0.0114))     # the port of Zvezda where Pirs was (and Nauka is)
 
 # ---- our module (keep equal to era/station.py and to era/viewer.py)
-STATION_RADIUS, STATION_LENGTH = 2.1, 13.0
+STATION_RADIUS = 2.1
+STATION_LENGTH = 13.0
 # Axes of the module frame written in the axes of the file: the module x axis (its length)
 # points to the Earth, its z axis (fixtures at phi = 90) aft, its y axis (phi = 0) starboard.
 MODULE_AXES = Matrix(((0, -1, 0), (0, 0, 1), (-1, 0, 0)))
-COLLAR_LENGTH, COLLAR_RADIUS = 0.6, 0.9   # [m] docking collar between the port and our module
+# [m] docking collar between the port and our module
+COLLAR_LENGTH = 0.6
+COLLAR_RADIUS = 0.9
 
 
-def module_frame_in_station() -> Matrix:
+def module_frame_in_station():
     """Pose of the frame of our module in the frame of the file, in meters."""
     center = PORT * METERS_PER_UNIT + Vector((0, 0, -COLLAR_LENGTH - STATION_LENGTH / 2))
     return Matrix.Translation(center) @ MODULE_AXES.to_4x4()
 
 
-def remove_tree(obj) -> None:
+def remove_tree(obj):
+    """Delete an object and all its children."""
     for child in list(obj.children):
         remove_tree(child)
     bpy.data.objects.remove(obj, do_unlink=True)
 
 
-def load(path: str) -> None:
+def load(path):
+    """Import the model, remove Pirs, scale it to meters and move it into the frame of our module."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.wm.usd_import(filepath=path)
     remove_tree(bpy.data.objects[PIRS])
     to_module = module_frame_in_station().inverted() @ Matrix.Scale(METERS_PER_UNIT, 4)
     for obj in bpy.context.scene.objects:
-        if obj.parent is None:
+        if obj.parent is None:    # the children follow their parent
             obj.matrix_world = to_module @ obj.matrix_world
     bpy.context.view_layer.update()
 
 
-def add_collar() -> None:
+def add_collar():
     """A plain cylinder from the port to the end of our module (module frame: along x)."""
     x = -STATION_LENGTH / 2 - COLLAR_LENGTH / 2
     bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=COLLAR_RADIUS, depth=COLLAR_LENGTH,
@@ -86,29 +91,42 @@ def add_collar() -> None:
     collar.data.materials.append(metal)
 
 
-def export() -> None:
+def mesh_objects():
+    """All the mesh objects of the scene."""
+    meshes = []
+    for obj in bpy.context.scene.objects:
+        if obj.type == "MESH":
+            meshes.append(obj)
+    return meshes
+
+
+def export():
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", export_yup=False, export_apply=True)
-    meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
-    print(f"exported {OUT}: {len(meshes)} meshes, {os.path.getsize(OUT) / 1e6:.1f} MB")
+    size_mb = os.path.getsize(OUT) / 1e6
+    print(f"exported {OUT}: {len(mesh_objects())} meshes, {size_mb:.1f} MB")
 
 
-def save_points(path: str) -> None:
+def save_points(path):
     """Writes the vertices of the station (module frame, meters), to check distances from the arm."""
     import numpy as np
-    points = [o.matrix_world @ v.co for o in bpy.context.scene.objects if o.type == "MESH" for v in o.data.vertices]
+    points = []
+    for obj in mesh_objects():
+        for vertex in obj.data.vertices:
+            points.append(obj.matrix_world @ vertex.co)
     np.save(path, np.array(points, dtype=np.float32))
     print(f"saved {len(points)} points in {path}")
 
 
-def preview(folder: str) -> None:
+def preview(folder):
     """Two pictures of the station with a plain cylinder in the place of our module."""
     scene = bpy.context.scene
     bpy.ops.mesh.primitive_cylinder_add(radius=STATION_RADIUS, depth=STATION_LENGTH, rotation=(0, math.pi / 2, 0))
     paint = bpy.data.materials.new("module")
     paint.diffuse_color = (0.9, 0.35, 0.1, 1)
     bpy.context.object.data.materials.append(paint)
-    scene.render.resolution_x, scene.render.resolution_y = 1100, 800
+    scene.render.resolution_x = 1100
+    scene.render.resolution_y = 800
     world = bpy.data.worlds.new("grey")
     world.use_nodes = True
     world.node_tree.nodes["Background"].inputs[0].default_value = (0.25, 0.26, 0.28, 1)
@@ -121,17 +139,24 @@ def preview(folder: str) -> None:
     cam.data.clip_end = 1000
     scene.collection.objects.link(cam)
     scene.camera = cam
-    views = {"module": ((6, -26, 26), (-4, 0, 0)), "station": ((60, -45, 75), (-10, 5, -15))}
-    for name, (eye, target) in views.items():
+    views = {                         # name: (eye, target)
+        "module": ((6, -26, 26), (-4, 0, 0)),
+        "station": ((60, -45, 75), (-10, 5, -15)),
+    }
+    for name in views:
+        eye, target = views[name]
         cam.location = eye
         cam.rotation_euler = (Vector(target) - Vector(eye)).to_track_quat("-Z", "Y").to_euler()
         scene.render.filepath = os.path.join(folder, f"iss_{name}.png")
         bpy.ops.render.render(write_still=True)
 
 
-def main() -> None:
-    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    if not args or args[0].startswith("--"):
+def main():
+    # the arguments after "--" are for this script, the ones before are for Blender
+    args = []
+    if "--" in sys.argv:
+        args = sys.argv[sys.argv.index("--") + 1:]
+    if len(args) == 0 or args[0].startswith("--"):
         raise SystemExit("give the path of ISS_stationary.usdz after --")
     load(args[0])
     add_collar()

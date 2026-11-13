@@ -39,7 +39,7 @@ latch does not align                        0.22mm        0.80mm                
 latch that does not align: the error grows like N^0.69
 
 == 6. Reach from a base at phi = 90 deg (long module, grid 0.5 m x 15 deg)
-fixtures: 581 good, 13 only near a singularity (cond > 50), 205 only with the arm through the module, 185 out of reach
+fixtures: 580 good, 14 only near a singularity (cond > 50), 205 only with the arm through the module, 185 out of reach
 along phi = 90: good from |ds| = 1.0 to 8.5 m (predicted limit 2c + 2L = 9.6 m)
 same s, other angles: -180, -165, -150, -135, -120, -105, -60, -45, -30, -15, 0, 15, 30, 45, 60, 120, 135, 150, 165 deg are good
 

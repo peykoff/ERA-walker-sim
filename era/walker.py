@@ -25,81 +25,90 @@ What the controller knows is kept apart from what is true, to study the errors:
   of every latch is carried into the next steps.
 """
 
-from __future__ import annotations
-
-from dataclasses import dataclass, field
-from typing import List, Optional, Sequence
+from dataclasses import dataclass
 
 import numpy as np
 import spatialmath as sm
 
-from .arm import EraArm
 from .controller import ControllerParams, PoseController, orientation_error, pose_error
-from .payload import Payload
-from .station import Station
 
 PHASES = ["lift", "transfer", "approach"]
 
 
-def wrap(angle: np.ndarray) -> np.ndarray:
+def wrap(angle):
+    """Angle(s) brought into [-pi, pi)."""
     return (angle + np.pi) % (2 * np.pi) - np.pi
+
+
+def is_new(q, found):
+    """True if the posture q is not (almost) equal to one of the postures in `found`."""
+    for other in found:
+        if np.allclose(q, other, atol=1e-2):
+            return False
+    return True
 
 
 @dataclass
 class WalkConfig:
-    dt: float = 0.1                  # [s]
-    lift: float = 0.5                # [m] length of the lift and of the approach
-    cart_speed: float = 0.03         # [m/s] speed of the lift and of the approach
-    transfer: str = "joint"          # "joint", or "cartesian" (straight line, for comparison)
-    joint_speed: float = 0.04        # [rad/s] speed of the fastest joint in a joint-space transfer
-    transfer_cart_speed: float = 0.05   # [m/s] speed of a Cartesian transfer
-    joint_gain: float = 1.0          # [1/s] feedback gain of the joint-space transfer
-    settle: float = 3.0              # [s] hold on the target before latching
-    min_clearance: float = 0.3       # [m] wanted distance between the arm body and the station
-    max_cond: float = 50.0           # wanted cond(J) on the target
-    joint_noise_std: float = 0.0     # [rad/s] noise on the joint speeds (actuators)
-    sensor_noise_std: float = 0.0    # [rad] noise on the measured joints (encoders)
-    latch_aligns: bool = True        # the latch pulls the gripper exactly onto the fixture
-    n_ik_seeds: int = 12
+    dt: float = 0.1                    # [s]
+    lift: float = 0.5                  # [m] length of the lift and of the approach
+    cart_speed: float = 0.03           # [m/s] speed of the lift and of the approach
+    transfer: str = "joint"            # "joint", or "cartesian" (straight line, for comparison)
+    joint_speed: float = 0.04          # [rad/s] speed of the fastest joint in a joint-space transfer
+    transfer_cart_speed: float = 0.05  # [m/s] speed of a Cartesian transfer
+    joint_gain: float = 1.0            # [1/s] feedback gain of the joint-space transfer
+    settle: float = 3.0                # [s] hold on the target before latching
+    min_clearance: float = 0.3         # [m] wanted distance between the arm body and the station
+    max_cond: float = 50.0             # wanted cond(J) on the target
+    joint_noise_std: float = 0.0       # [rad/s] noise on the joint speeds (actuators)
+    sensor_noise_std: float = 0.0      # [rad] noise on the measured joints (encoders)
+    latch_aligns: bool = True          # the latch pulls the gripper exactly onto the fixture
+    n_ik_seeds: int = 12               # random starting points of the inverse kinematics
 
 
-@dataclass
 class WalkLog:
-    # one entry per sample
-    t: List[float] = field(default_factory=list)
-    q: List[np.ndarray] = field(default_factory=list)
-    q_dot_demand: List[np.ndarray] = field(default_factory=list)  # asked by the control law, before the limit
-    x: List[np.ndarray] = field(default_factory=list)            # free gripper position (world)
-    err_pos: List[float] = field(default_factory=list)           # [m] true pose - reference
-    err_rot: List[float] = field(default_factory=list)           # [rad]
-    clearance: List[float] = field(default_factory=list)         # [m] arm body - station
-    cond: List[float] = field(default_factory=list)              # condition number of J
-    phase: List[int] = field(default_factory=list)
-    step: List[int] = field(default_factory=list)                # index of the action
-    payload: List[np.ndarray] = field(default_factory=list)      # 4x4 pose of the payload (if there is one)
-    payload_clearance: List[float] = field(default_factory=list)  # [m] payload - station while carried, else nan
-    # one entry per action
-    kinds: List[str] = field(default_factory=list)               # "step", "pick" or "place"
-    bases: List[sm.SE3] = field(default_factory=list)            # true base pose during the action
-    targets: List[sm.SE3] = field(default_factory=list)          # fixture reached by the action
-    latch_pos_mm: List[float] = field(default_factory=list)      # true error when latching
-    latch_rot_deg: List[float] = field(default_factory=list)
+    """Everything recorded during a walk."""
 
-    def array(self, name: str) -> np.ndarray:
+    def __init__(self):
+        # one entry per sample
+        self.t = []
+        self.q = []
+        self.q_dot_demand = []       # asked by the control law, before the limit
+        self.x = []                  # free gripper position (world)
+        self.err_pos = []            # [m] true pose - reference
+        self.err_rot = []            # [rad]
+        self.clearance = []          # [m] arm body - station
+        self.cond = []               # condition number of J
+        self.phase = []              # 0, 1, 2 (see PHASES)
+        self.step = []               # index of the action
+        self.payload = []            # 4x4 pose of the payload (if there is one)
+        self.payload_clearance = []  # [m] payload - station while carried, else nan
+        # one entry per action
+        self.kinds = []              # "step", "pick" or "place"
+        self.bases = []              # true base pose during the action
+        self.targets = []            # fixture reached by the action
+        self.latch_pos_mm = []       # true error when latching
+        self.latch_rot_deg = []
+
+    def array(self, name):
+        """One of the lists above, as a numpy array."""
         return np.asarray(getattr(self, name))
 
-    def __len__(self) -> int:
+    def __len__(self):
         return len(self.t)
 
 
 class Walker:
-    def __init__(self, arm: EraArm, station: Station, params: Optional[ControllerParams] = None,
-                 config: Optional[WalkConfig] = None, payload: Optional[Payload] = None, seed: int = 0) -> None:
+    def __init__(self, arm, station, params=None, config=None, payload=None, seed=0):
+        if params is None:
+            params = ControllerParams()
+        if config is None:
+            config = WalkConfig()
         self.arm = arm
         self.station = station
-        self.params = params or ControllerParams()
-        self.config = config or WalkConfig()
-        self.controller = PoseController(arm, self.params)
+        self.params = params
+        self.config = config
+        self.controller = PoseController(arm, params)
         self.rng = np.random.default_rng(seed)
         self.payload = payload
         self.q = np.zeros(arm.N_JOINTS)   # true joints
@@ -109,44 +118,57 @@ class Walker:
         self.log = WalkLog()
 
     # ------------------------------------------------------------------ sensing and distances
-    def measure(self) -> np.ndarray:
+    def measure(self):
         """Joints as read by the encoders."""
         sigma = self.config.sensor_noise_std
-        return self.q + self.rng.normal(0.0, sigma, len(self.q)) if sigma > 0 else self.q.copy()
+        if sigma > 0:
+            return self.q + self.rng.normal(0.0, sigma, len(self.q))
+        return self.q.copy()
 
-    def clearance(self, q: np.ndarray, base: sm.SE3) -> float:
+    def clearance(self, q, base):
         """Distance between the body of the arm and the station."""
-        return float(self.station.distance(self.arm.body_points(q, base)).min())
+        distances = self.station.distance(self.arm.body_points(q, base))
+        return float(distances.min())
 
-    def payload_clearance(self, q: np.ndarray, base: sm.SE3) -> float:
+    def payload_clearance(self, q, base):
         """Distance between the carried payload and the station."""
         pose = self.payload.pose_when_held(self.arm.fkine(q, base))
-        return float(self.station.distance(self.payload.points(pose)).min())
+        distances = self.station.distance(self.payload.points(pose))
+        return float(distances.min())
 
     @property
-    def carrying(self) -> bool:
-        return self.payload is not None and self.payload.held
+    def carrying(self):
+        """True while the free gripper holds the payload."""
+        if self.payload is None:
+            return False
+        return self.payload.held
 
     # ------------------------------------------------------------------ postures (controller's view)
-    def cond(self, q: np.ndarray) -> float:
-        return float(np.linalg.cond(self.arm.jacobian(q, self.base_est)))
+    def cond(self, q):
+        """Condition number of the Jacobian in the posture q."""
+        J = self.arm.jacobian(q, self.base_est)
+        return float(np.linalg.cond(J))
 
-    def postures(self, T_world: sm.SE3, q_ref: np.ndarray) -> List[np.ndarray]:
+    def postures(self, T_world, q_ref):
         """Several inverse-kinematics solutions of the same gripper pose, each written close to q_ref."""
+        # starting points: q_ref, q_ref with the first roll turned by +-180 degrees, random ones
         roll = np.zeros(self.arm.N_JOINTS)
         roll[0] = np.pi
         seeds = [q_ref, q_ref + roll, q_ref - roll]
-        seeds += [q_ref + self.rng.uniform(-np.pi, np.pi, self.arm.N_JOINTS) for _ in range(self.config.n_ik_seeds)]
-        out: List[np.ndarray] = []
+        for _ in range(self.config.n_ik_seeds):
+            seeds.append(q_ref + self.rng.uniform(-np.pi, np.pi, self.arm.N_JOINTS))
+
+        found = []
         for seed in seeds:
             sol = self.arm.ikine(T_world, self.base_est, seed)
-            if sol.success:
-                q = q_ref + wrap(sol.q - q_ref)
-                if not any(np.allclose(q, other, atol=1e-2) for other in out):
-                    out.append(q)
-        return out
+            if not sol.success:
+                continue
+            q = q_ref + wrap(sol.q - q_ref)
+            if is_new(q, found):
+                found.append(q)
+        return found
 
-    def path_clearance(self, q0: np.ndarray, q1: np.ndarray, n: int = 25) -> float:
+    def path_clearance(self, q0, q1, n=25):
         """Smallest clearance (arm, and payload if carried) along the straight joint-space path."""
         worst = np.inf
         for s in np.linspace(0.0, 1.0, n + 1):
@@ -157,46 +179,77 @@ class Walker:
         return worst
 
     # ------------------------------------------------------------------ setup
-    def start(self, base_fixture: sm.SE3, tip_fixture: sm.SE3) -> None:
+    def start(self, base_fixture, tip_fixture):
         """Start with one gripper on each fixture, in a posture clear of the station and far from singularities."""
-        self.base = self.base_est = base_fixture
-        candidates = self.postures(tip_fixture * self.arm.FLIP, np.array([0, 0, 0.8, -1.6, 0.8, 0, 0.0]))
-        if not candidates:
+        self.base = base_fixture
+        self.base_est = base_fixture
+        q_guess = np.array([0, 0, 0.8, -1.6, 0.8, 0, 0.0])
+        candidates = self.postures(tip_fixture * self.arm.FLIP, q_guess)
+        if len(candidates) == 0:
             raise ValueError("the two start fixtures cannot be reached together")
-        safe = [c for c in candidates if self.clearance(c, self.base) >= self.config.min_clearance] or candidates
-        self.q = min(safe, key=self.cond)
+
+        # keep the postures clear of the station (all of them if none is)
+        safe = []
+        for q in candidates:
+            if self.clearance(q, self.base) >= self.config.min_clearance:
+                safe.append(q)
+        if len(safe) == 0:
+            safe = candidates
+
+        # take the one farthest from a singularity
+        best = safe[0]
+        best_cond = self.cond(best)
+        for q in safe[1:]:
+            q_cond = self.cond(q)
+            if q_cond < best_cond:
+                best = q
+                best_cond = q_cond
+        self.q = best
 
     # ------------------------------------------------------------------ actions
-    def step_to(self, target: sm.SE3) -> None:
+    def step_to(self, target):
         """Latch the free gripper onto a fixture, which becomes the new base."""
         if self.carrying:
             raise ValueError("the arm cannot walk while it holds the payload")
         self._reach(target * self.arm.FLIP, "step", target)
-        self.q, arrived = self.arm.swap(self.q, self.base)   # arrived = true pose of the gripper, as a base
-        self.base = target if self.config.latch_aligns else arrived
-        self.base_est = target                               # the controller takes it from the map
+        # arrived = true pose of the gripper, seen as a base
+        self.q, arrived = self.arm.swap(self.q, self.base)
+        if self.config.latch_aligns:
+            self.base = target
+        else:
+            self.base = arrived
+        self.base_est = target    # the controller takes it from the map
 
-    def pick(self) -> None:
+    def pick(self):
         """Grasp the payload where it stands."""
         target = self.payload.pose
         self._reach(self.payload.grasp_pose(target), "pick", target)
         self.payload.held = True
 
-    def place(self, target: sm.SE3) -> None:
+    def place(self, target):
         """Put the carried payload on a fixture and release it."""
         if not self.carrying:
             raise ValueError("there is no payload in the gripper")
         self._reach(self.payload.grasp_pose(target), "place", target)
-        self.payload.pose = self.payload.pose_when_held(self.arm.fkine(self.q, self.base))
+        T_gripper = self.arm.fkine(self.q, self.base)
+        self.payload.pose = self.payload.pose_when_held(T_gripper)
         self.payload.held = False
 
-    def run(self, mission: Sequence[tuple]) -> WalkLog:
+    def run(self, mission):
         """Run a list of actions: ("step", fixture), ("pick",) or ("place", fixture)."""
-        for kind, *args in mission:
-            {"step": self.step_to, "pick": self.pick, "place": self.place}[kind](*args)
+        for action in mission:
+            kind = action[0]
+            if kind == "step":
+                self.step_to(action[1])
+            elif kind == "pick":
+                self.pick()
+            elif kind == "place":
+                self.place(action[1])
+            else:
+                raise ValueError(f"unknown action: {kind}")
         return self.log
 
-    def _reach(self, T_goal: sm.SE3, kind: str, target: sm.SE3) -> None:
+    def _reach(self, T_goal, kind, target):
         """Bring the free gripper to T_goal: lift, transfer, approach."""
         cfg = self.config
         self.log.kinds.append(kind)
@@ -204,20 +257,29 @@ class Walker:
         self.log.targets.append(target)
         up = sm.SE3(0, 0, -cfg.lift)    # the gripper z axis points into the station
         T_start = self.arm.fkine(self.measure(), self.base_est)
+        lift_time = cfg.lift / cfg.cart_speed
 
-        self.line(T_start, T_start * up, cfg.lift / cfg.cart_speed, phase=0)
+        # 0. lift
+        self.line(T_start, T_start * up, lift_time, phase=0)
+        # 1. transfer
         if cfg.transfer == "joint":
-            self.joint_move(self._plan_transfer(T_goal, up))
+            q_above = self._plan_transfer(T_goal, up)
+            self.joint_move(q_above)
         else:
             distance = np.linalg.norm(T_goal.t - T_start.t)
-            self.line(T_start * up, T_goal * up, max(distance / cfg.transfer_cart_speed, 5.0), phase=1)
-        self.line(T_goal * up, T_goal, cfg.lift / cfg.cart_speed, phase=2, hold=cfg.settle)
+            transfer_time = max(distance / cfg.transfer_cart_speed, 5.0)
+            self.line(T_start * up, T_goal * up, transfer_time, phase=1)
+        # 2. approach and hold
+        self.line(T_goal * up, T_goal, lift_time, phase=2, hold=cfg.settle)
 
+        # true error when latching
         e = pose_error(T_goal, self.arm.fkine(self.q, self.base))
-        self.log.latch_pos_mm.append(1000 * float(np.linalg.norm(e[:3])))
-        self.log.latch_rot_deg.append(float(np.rad2deg(np.linalg.norm(e[3:]))))
+        position_error = np.linalg.norm(e[:3])
+        rotation_error = np.linalg.norm(e[3:])
+        self.log.latch_pos_mm.append(1000 * float(position_error))
+        self.log.latch_rot_deg.append(float(np.rad2deg(rotation_error)))
 
-    def _plan_transfer(self, T_goal: sm.SE3, up: sm.SE3) -> np.ndarray:
+    def _plan_transfer(self, T_goal, up):
         """Posture above the target where the joint-space transfer goes.
 
         Each candidate is a posture ON the target (there cond(J) matters: the approach and the next
@@ -225,49 +287,82 @@ class Walker:
         station and end far from a singularity, and take the one that moves the joints the least.
         If there is none: the clearest path, then the least singular.
         """
-        cfg, q_now = self.config, self.measure()
-        options = []   # (clearance of the path, cond, largest joint motion, posture above the target)
+        cfg = self.config
+        q_now = self.measure()
+
+        candidates = []
         for q_on in self.postures(T_goal, q_now):
             sol = self.arm.ikine(T_goal * up, self.base_est, q_on)
-            if sol.success:
-                q_above = q_on + wrap(sol.q - q_on)
-                options.append((self.path_clearance(q_now, q_above), max(self.cond(q_on), self.cond(q_above)),
-                                np.abs(q_above - q_now).max(), q_above))
-        if not options:
+            if not sol.success:
+                continue
+            q_above = q_on + wrap(sol.q - q_on)
+            candidates.append({
+                "q": q_above,
+                "clearance": self.path_clearance(q_now, q_above),
+                "cond": max(self.cond(q_on), self.cond(q_above)),
+                "motion": np.abs(q_above - q_now).max(),    # largest joint motion
+            })
+        if len(candidates) == 0:
             raise ValueError(f"action {len(self.log.kinds)}: the target is out of reach")
-        good = [o for o in options if o[0] >= cfg.min_clearance and o[1] <= cfg.max_cond]
-        if good:
-            return min(good, key=lambda o: o[2])[3]
-        return max(options, key=lambda o: (min(o[0], cfg.min_clearance), -o[1]))[3]
+
+        # among the good candidates, the one that moves the joints the least
+        best = None
+        for c in candidates:
+            good = c["clearance"] >= cfg.min_clearance and c["cond"] <= cfg.max_cond
+            if not good:
+                continue
+            if best is None or c["motion"] < best["motion"]:
+                best = c
+        if best is not None:
+            return best["q"]
+
+        # no good candidate: the clearest path (clear enough counts as clear), then the least singular
+        best = candidates[0]
+        for c in candidates[1:]:
+            clear = min(c["clearance"], cfg.min_clearance)
+            best_clear = min(best["clearance"], cfg.min_clearance)
+            if clear > best_clear or (clear == best_clear and c["cond"] < best["cond"]):
+                best = c
+        return best["q"]
 
     # ------------------------------------------------------------------ motions
-    def line(self, T0: sm.SE3, T1: sm.SE3, duration: float, phase: int = 0, hold: float = 0.0) -> None:
+    def line(self, T0, T1, duration, phase=0, hold=0.0):
         """Straight line from T0 to T1 at constant speed (the orientation turns at constant speed too),
         tracked in closed loop, then `hold` seconds on T1."""
         dt = self.config.dt
         duration = dt * np.ceil(duration / dt - 1e-9)    # a whole number of samples
-        v = np.concatenate([T1.t - T0.t, orientation_error(T1.R, T0.R)]) / duration
-        for k in range(int(round((duration + hold) / dt))):
-            s = min(k * dt / duration, 1.0)
+        velocity = np.concatenate([T1.t - T0.t, orientation_error(T1.R, T0.R)]) / duration
+        n_samples = int(round((duration + hold) / dt))
+        for k in range(n_samples):
+            s = min(k * dt / duration, 1.0)    # 0 -> 1 along the line, then 1 during the hold
             T_des = T0.interp(T1, s)
-            q_dot, J = self.controller.compute_qdot(self.measure(), self.base_est, T_des, v if s < 1 else 0 * v)
+            if s < 1:
+                v_des = velocity
+            else:
+                v_des = np.zeros(6)
+            q_dot, J = self.controller.compute_qdot(self.measure(), self.base_est, T_des, v_des)
             self._advance(q_dot, T_des, J, phase)
 
-    def joint_move(self, q_goal: np.ndarray, phase: int = 1) -> None:
+    def joint_move(self, q_goal, phase=1):
         """Straight line in joint space at constant speed (the fastest joint at `joint_speed`), in closed loop."""
         cfg = self.config
         q0 = self.measure()
         dq = q_goal - q0
-        duration = cfg.dt * np.ceil(max(np.abs(dq).max() / cfg.joint_speed, 5.0) / cfg.dt)
-        for k in range(int(round(duration / cfg.dt))):
+        duration = max(np.abs(dq).max() / cfg.joint_speed, 5.0)
+        duration = cfg.dt * np.ceil(duration / cfg.dt)    # a whole number of samples
+        n_samples = int(round(duration / cfg.dt))
+        for k in range(n_samples):
             q_ref = q0 + k * cfg.dt / duration * dq
             q = self.measure()
             q_dot = dq / duration + cfg.joint_gain * (q_ref - q)
-            self._advance(q_dot, self.arm.fkine(q_ref, self.base_est), self.arm.jacobian(q, self.base_est), phase)
+            T_des = self.arm.fkine(q_ref, self.base_est)
+            J = self.arm.jacobian(q, self.base_est)
+            self._advance(q_dot, T_des, J, phase)
 
-    def _advance(self, q_dot_demand: np.ndarray, T_des: sm.SE3, J: np.ndarray, phase: int) -> None:
+    def _advance(self, q_dot_demand, T_des, J, phase):
         """Record the sample, then move the joints for one time step."""
-        cfg, log = self.config, self.log
+        cfg = self.config
+        log = self.log
         T = self.arm.fkine(self.q, self.base)
         e = pose_error(T_des, T)
         log.t.append(self.t)
@@ -281,9 +376,18 @@ class Walker:
         log.phase.append(phase)
         log.step.append(max(len(log.kinds) - 1, 0))
         if self.payload is not None:
-            held = self.payload.held
-            log.payload.append((self.payload.pose_when_held(T) if held else self.payload.pose).A.copy())
-            log.payload_clearance.append(self.payload_clearance(self.q, self.base) if held else np.nan)
-        noise = self.rng.normal(0.0, cfg.joint_noise_std, len(self.q)) if cfg.joint_noise_std > 0 else 0.0
-        self.q = self.q + cfg.dt * (self.controller.clip(q_dot_demand) + noise)
+            if self.payload.held:
+                payload_pose = self.payload.pose_when_held(T)
+                payload_clearance = self.payload_clearance(self.q, self.base)
+            else:
+                payload_pose = self.payload.pose
+                payload_clearance = np.nan
+            log.payload.append(payload_pose.A.copy())
+            log.payload_clearance.append(payload_clearance)
+
+        # move: the joints follow the (limited) command, with noise on the actuators
+        q_dot = self.controller.clip(q_dot_demand)
+        if cfg.joint_noise_std > 0:
+            q_dot = q_dot + self.rng.normal(0.0, cfg.joint_noise_std, len(self.q))
+        self.q = self.q + cfg.dt * q_dot
         self.t += cfg.dt
