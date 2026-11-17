@@ -1,0 +1,27 @@
+# macOS
+.DS_Store
+._*
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Editors and tools
+.vscode/
+.idea/
+.claude/
+
+# Blender: backups, and the assembled arm that blender/build_meshes.py saves again at every run
+*.blend1
+*.blend2
+blender/era_arm.blend
+
+# Source model of the ISS (downloaded, 17 MB): blender/build_iss.py turns it into meshes/iss.glb
+*.usdz
+
+# Typst cache
+.typst-cache/
