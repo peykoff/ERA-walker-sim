@@ -1,14 +1,3 @@
-"""
-First model of an ERA-like arm (European Robotic Arm, on the International Space Station).
-
-The arm is symmetric: roll - yaw - pitch | elbow | pitch - yaw - roll, with a gripper at both
-ends. It is written as a sequence of elementary transforms (ETS) and wrapped in the toolbox
-Robot class, so fkine, jacob0, jacobe and Swift work as for the robots of the toolbox.
-
-The 3D parts are in the folder meshes/ (one .glb file per part, in meters). Swift is made for
-table-top robots, so everything is drawn at 1:10 (SCALE).
-"""
-
 from pathlib import Path
 
 import numpy as np
