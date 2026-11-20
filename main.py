@@ -126,7 +126,8 @@ arm.q = start.q
 
 env.add(arm)
 # region 3D meshes (vibe-coded with AI, outside the course)
-env.add(arm.base_gripper())
+base_gripper = arm.base_gripper()
+env.add(base_gripper)
 # endregion
 
 # Resolved-rate control, online: at every step read q, compute q_dot, let Swift move the robot
@@ -138,5 +139,21 @@ gain = 0.5 #speed of the robot (maybe to be updated)
 done = step(env, arm, fixtures[1], fixtures[2], gain=gain, dt=dt)
 if done:
     print("the free gripper is on the third fixture")
+
+    # Change of base: the gripper on the third fixture becomes the base,
+    # the old base (on the first fixture) becomes the free gripper
+    old_base = arm.base
+    arm.swap_base(fixtures[2])
+    # region 3D meshes (vibe-coded with AI, outside the course)
+    base_gripper.T = arm.base    # the base gripper is drawn on the new base
+    # endregion
+
+    # Check: the free gripper must now be on the old base fixture, facing it
+    error = np.linalg.norm(arm.fkine(arm.q).t - grasp(old_base).t) / SCALE
+    print("base changed: the free gripper is", round(error * 100, 1), "cm from the old base fixture")
+
+    # Proof that the change worked: the new free gripper (the old base) lifts
+    print("lift of the new free gripper")
+    move_to(env, arm, pre_grasp(old_base), gain=gain, dt=dt)
 
 env.hold()

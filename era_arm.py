@@ -51,6 +51,22 @@ class EraArm(rtb.Robot):
         self.qr = np.array([np.pi / 2, 0, 0.2, 1.4, np.pi - 1.6, 0, np.pi / 2])
         self.q = self.qr.copy()
 
+    def swap_base(self, fixture):
+        """Change of base: the free gripper, latched on `fixture`, becomes the base.
+
+        The arm is the same read from both ends, so the model stays the same: only the joints
+        are read from the other end. Reading the chain backwards inverts every joint (angle -q);
+        the new chain also starts turned by half a turn about x (Rx(pi)), which changes the sign
+        of the rotations about z and y back again. So the rolls (z) and yaws (y) keep their sign,
+        the pitches and the elbow (x) change it:
+            q_new = [q6, q5, -q4, -q3, -q2, q1, q0]
+        The robot does not move: the old base becomes the free gripper.
+        """
+        q = self.q
+        self.q = np.array([q[6], q[5], -q[4], -q[3], -q[2], q[1], q[0]])
+        self.qd = np.zeros(self.n)
+        self.base = fixture
+
     # region 3D meshes (vibe-coded with AI, outside the course)
     def base_gripper(self):
         """The gripper that holds the base fixture, as a 3D part to add to Swift."""
