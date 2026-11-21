@@ -43,7 +43,9 @@ class EraArm(rtb.Robot):
         self.links[4].geometry = [mesh("wrist_yaw", sm.SE3(0, 0, c) * sm.SE3.Ry(np.pi))]
         self.links[5].geometry = [mesh("wrist_roll", sm.SE3(0, 0, b) * sm.SE3.Ry(np.pi))]
         self.links[6].geometry = [mesh("gripper", sm.SE3(0, 0, a) * sm.SE3.Ry(np.pi))]
-        # The gripper at the base does not move with any joint: it is drawn apart, on the base (see main.py)
+        # The gripper at the base does not move with any joint: it is drawn apart, on the base
+        # (see base_gripper), and moved to the new base at every change of base
+        self.base_mesh = None
         # endregion
 
         # Start posture: the arm stays in the vertical plane along the module (rolls at 90 deg),
@@ -66,9 +68,14 @@ class EraArm(rtb.Robot):
         self.q = np.array([q[6], q[5], -q[4], -q[3], -q[2], q[1], q[0]])
         self.qd = np.zeros(self.n)
         self.base = fixture
+        # region 3D meshes (vibe-coded with AI, outside the course)
+        if self.base_mesh is not None:
+            self.base_mesh.T = fixture    # the base gripper is drawn on the new base
+        # endregion
 
     # region 3D meshes (vibe-coded with AI, outside the course)
     def base_gripper(self):
         """The gripper that holds the base fixture, as a 3D part to add to Swift."""
-        return mesh("gripper", self.base)
+        self.base_mesh = mesh("gripper", self.base)
+        return self.base_mesh
     # endregion

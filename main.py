@@ -91,6 +91,35 @@ def step(env, arm, from_fixture, to_fixture, gain=0.5, dt=0.005):
     return True
 
 
+def walk(env, arm, fixtures, base_index, free_index, gain=0.5, dt=0.005):
+    """Walk along a row of fixtures, like an inchworm, until the end of the row.
+
+    At every step the free gripper moves to the next fixture forward (skipping the one of the
+    base), latches and becomes the base: one time the front gripper goes forward and the arm
+    opens, the next time the back gripper catches up and the arm closes.
+    `base_index` and `free_index` say on which fixtures the two grippers start.
+    Returns True if the arm reached the end of the row.
+    """
+    n_steps = 0
+    while True:
+        target = free_index + 1
+        if target == base_index:
+            target = target + 1
+        if target >= len(fixtures):
+            print("end of the row after", n_steps, "steps")
+            return True
+
+        n_steps = n_steps + 1
+        print("step", n_steps, ": free gripper from fixture", free_index, "to fixture", target)
+        if not step(env, arm, fixtures[free_index], fixtures[target], gain=gain, dt=dt):
+            return False
+
+        # Change of base: the gripper just latched becomes the base, the old base the free gripper
+        arm.swap_base(fixtures[target])
+        free_index = base_index
+        base_index = target
+
+
 # region 3D meshes (vibe-coded)
 # Lights on the side of the camera (the default ones of Swift light the other side)
 center = np.array([0.0, 0.0, MODULE_HEIGHT])
@@ -110,8 +139,8 @@ env.set_camera_pose([0.75, 1.2, 1.45], [0.0, 0.0, 0.9])    # camera position, po
 env.add(mesh("module", sm.SE3(0, 0, MODULE_HEIGHT)))
 # endregion
 
-# three fixtures in a row on top of the module, 3 m apart
-fixtures = [fixture(-3.0), fixture(0.0), fixture(3.0)]
+# five fixtures in a row on top of the module, 3 m apart (the module goes from -6.5 to 6.5 m)
+fixtures = [fixture(-6.0), fixture(-3.0), fixture(0.0), fixture(3.0), fixture(6.0)]
 for f in fixtures:
     env.add(sg.Cylinder(radius=0.3 * SCALE, length=0.05 * SCALE, pose=f, color=ORANGE))
 
@@ -126,34 +155,15 @@ arm.q = start.q
 
 env.add(arm)
 # region 3D meshes (vibe-coded with AI, outside the course)
-base_gripper = arm.base_gripper()
-env.add(base_gripper)
+env.add(arm.base_gripper())
 # endregion
 
 # Resolved-rate control, online: at every step read q, compute q_dot, let Swift move the robot
 
 dt = 0.005 #speed of update (looks like the framerate)
-gain = 0.5 #speed of the robot (maybe to be updated)
+gain = 1 #speed of the robot (maybe to be updated)
 
-# One step: the free gripper goes from the second fixture to the third one
-done = step(env, arm, fixtures[1], fixtures[2], gain=gain, dt=dt)
-if done:
-    print("the free gripper is on the third fixture")
-
-    # Change of base: the gripper on the third fixture becomes the base,
-    # the old base (on the first fixture) becomes the free gripper
-    old_base = arm.base
-    arm.swap_base(fixtures[2])
-    # region 3D meshes (vibe-coded with AI, outside the course)
-    base_gripper.T = arm.base    # the base gripper is drawn on the new base
-    # endregion
-
-    # Check: the free gripper must now be on the old base fixture, facing it
-    error = np.linalg.norm(arm.fkine(arm.q).t - grasp(old_base).t) / SCALE
-    print("base changed: the free gripper is", round(error * 100, 1), "cm from the old base fixture")
-
-    # Proof that the change worked: the new free gripper (the old base) lifts
-    print("lift of the new free gripper")
-    move_to(env, arm, pre_grasp(old_base), gain=gain, dt=dt)
+# Walk to the end of the row: the base starts on fixture 0, the free gripper on fixture 1
+walk(env, arm, fixtures, base_index=0, free_index=1, gain=gain, dt=dt)
 
 env.hold()

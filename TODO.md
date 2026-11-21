@@ -8,7 +8,7 @@ and the handling of unsuitable postures during the walk.
 - [x] 1. Control loop in a function (`move_to`)
 - [x] 2. One step: lift, transfer, approach, with the damped pseudo-inverse (DLS)
 - [x] 3. Base swap (`EraArm.swap_base`)
-- [ ] 4. Walk of N steps: repeat step + base swap along a row of fixtures
+- [x] 4. Walk of N steps: repeat step + base swap along a row of fixtures
 - [ ] 5. Fixtures also on the sides of the module, not only on top (to walk around the cylinder)
 - [ ] 6. Choice of the next fixture: among the reachable ones, the one that brings the arm closest
   to the payload or to the goal (needs a reachability test)
