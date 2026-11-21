@@ -1,0 +1,46 @@
+import numpy as np
+import spatialmath as sm
+
+from era_arm import SCALE
+
+
+def grasp(f):
+    """Pose of the free gripper latched on fixture f, facing it."""
+    # Half a turn about y, as in EraArm.swap_base: after the swap the base frame is the fixture frame
+    return f * sm.SE3.Ry(np.pi) #angle of approach to the target (radiants)
+
+
+def distance(f1, f2):
+    """Distance between two fixtures, in real meters."""
+    return np.linalg.norm(f1.t - f2.t) / SCALE
+
+
+class Module:
+    """The cylindrical module of the station: along x, 13 m long, with fixtures on it."""
+
+    def __init__(self, radius=2.1, height=0.6):
+        self.radius = radius * SCALE    # radius of the module (2.1 m real)
+        self.height = height            # height of its axis above the floor of Swift
+
+    def fixture(self, s, angle_deg=0.0):
+        """Frame of a fixture s meters along the module, angle_deg around it (0 = top): z points out."""
+        on_axis = sm.SE3(s * SCALE, 0, self.height)
+        return on_axis * sm.SE3.Rx(np.deg2rad(angle_deg)) * sm.SE3(0, 0, self.radius)
+
+    def place(self, f):
+        """(s, angle_deg) of a frame on the module: the inverse of fixture()."""
+        s = f.t[0] / SCALE
+        angle_deg = np.rad2deg(np.arctan2(-f.t[1], f.t[2] - self.height))
+        return s, angle_deg
+
+    def gripper_pose(self, s, angle_deg, height):
+        """Pose of the free gripper `height` above the module at (s, angle_deg), facing the module."""
+        return self.fixture(s, angle_deg) * sm.SE3(0, 0, height) * sm.SE3.Ry(np.pi)
+
+    def fixtures(self):
+        """Fixtures on the upper half of the module: 5 rings 3 m apart, at -90, -45, 0, 45, 90 deg."""
+        fixtures = []
+        for s in (-6.0, -3.0, 0.0, 3.0, 6.0):
+            for angle_deg in (-90.0, -45.0, 0.0, 45.0, 90.0):
+                fixtures.append(self.fixture(s, angle_deg))
+        return fixtures

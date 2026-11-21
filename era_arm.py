@@ -38,7 +38,10 @@ class EraArm(rtb.Robot):
         same = sm.SE3()
         self.links[0].geometry = [mesh("wrist_roll", same)]
         self.links[1].geometry = [mesh("wrist_yaw", same)]
-        self.links[2].geometry = [mesh("limb", same)]
+        # The elbow is one drum, as on the real arm: it is drawn once, with the first limb. It is
+        # round and the same on both sides, so it looks the same whichever limb carries it, also
+        # after a change of base
+        self.links[2].geometry = [mesh("limb", same), mesh("elbow", sm.SE3(0, 0, L))]
         self.links[3].geometry = [mesh("limb", sm.SE3(0, 0, L) * sm.SE3.Ry(np.pi))]
         self.links[4].geometry = [mesh("wrist_yaw", sm.SE3(0, 0, c) * sm.SE3.Ry(np.pi))]
         self.links[5].geometry = [mesh("wrist_roll", sm.SE3(0, 0, b) * sm.SE3.Ry(np.pi))]
@@ -48,9 +51,10 @@ class EraArm(rtb.Robot):
         self.base_mesh = None
         # endregion
 
-        # Start posture: the arm stays in the vertical plane along the module (rolls at 90 deg),
-        # elbow bent, free gripper about 4 m above the module and facing it (pitches add up to 180 deg)
-        self.qr = np.array([np.pi / 2, 0, 0.2, 1.4, np.pi - 1.6, 0, np.pi / 2])
+        # Start posture: the arm stays in the vertical plane along the module (rolls at +90 and
+        # -90 deg, yaws at 0), elbow bent, free gripper about 4 m above the module and facing it
+        # (pitches add up to 180 deg)
+        self.qr = np.array([np.pi / 2, 0, 0.2, 1.4, np.pi - 1.6, 0, -np.pi / 2])
         self.q = self.qr.copy()
 
     def swap_base(self, fixture):
@@ -58,14 +62,16 @@ class EraArm(rtb.Robot):
 
         The arm is the same read from both ends, so the model stays the same: only the joints
         are read from the other end. Reading the chain backwards inverts every joint (angle -q);
-        the new chain also starts turned by half a turn about x (Rx(pi)), which changes the sign
-        of the rotations about z and y back again. So the rolls (z) and yaws (y) keep their sign,
-        the pitches and the elbow (x) change it:
-            q_new = [q6, q5, -q4, -q3, -q2, q1, q0]
+        the new chain also starts turned by half a turn about y (Ry(pi)), which changes the sign
+        of the rotations about z and x back again. So the rolls (z), the pitches and the elbow (x)
+        keep their sign, the yaws (y) change it:
+            q_new = [q6, -q5, q4, q3, q2, -q1, q0]
+        Half a turn about y, and not about x, because it is the same half turn that maps one half
+        of the arm onto the other one (also in the 3D parts), so every part stays the same.
         The robot does not move: the old base becomes the free gripper.
         """
         q = self.q
-        self.q = np.array([q[6], q[5], -q[4], -q[3], -q[2], q[1], q[0]])
+        self.q = np.array([q[6], -q[5], q[4], q[3], q[2], -q[1], q[0]])
         self.qd = np.zeros(self.n)
         self.base = fixture
         # region 3D meshes (vibe-coded with AI, outside the course)

@@ -9,17 +9,17 @@ and the handling of unsuitable postures during the walk.
 - [x] 2. One step: lift, transfer, approach, with the damped pseudo-inverse (DLS)
 - [x] 3. Base swap (`EraArm.swap_base`)
 - [x] 4. Walk of N steps: repeat step + base swap along a row of fixtures
-- [ ] 5. Fixtures also on the sides of the module, not only on top (to walk around the cylinder)
-- [ ] 6. Choice of the next fixture: among the reachable ones, the one that brings the arm closest
+- [x] 5. Fixtures also on the sides of the module, not only on top (to walk around the cylinder)
+- [x] 6. Choice of the next fixture: among the reachable ones, the one that brings the arm closest
   to the payload or to the goal (needs a reachability test)
 
 ## B. Control (as promised in the final idea)
 
-- [ ] 7. Feedforward `ẋ*`: a reference that moves in time, not only `p_servo` straight to the goal
-- [ ] 8. Joint speed limit
+- [x] 7. Feedforward `ẋ*`: a reference that moves in time, not only `p_servo` straight to the goal
+- [x] 8. Joint speed limit
 - [ ] 9. Transfer in joint space towards a posture found with inverse kinematics (now it is a
   straight line of the gripper: change it or compare the two, see experiment 27)
-- [ ] 10. Latch accuracy: the idea says about 1 mm, now the threshold gives about 1 cm (tighter
+- [x] 10. Latch accuracy: the idea says about 1 mm, now the threshold gives about 1 cm (tighter
   threshold in the approach phase)
 
 ## C. Unsuitable postures
@@ -68,5 +68,8 @@ and the handling of unsuitable postures during the walk.
 - [ ] 36. iCorsi forum, if the professor asks for updates there
 
 
-## H Algorithm to find the shortestw path
-???
+## H. Algorithm to find the shortest path
+
+- [ ] Algorithm that chooses the fixtures of the walk (Artem). For now `shortest_path` in `main.py`
+  is a placeholder (Dijkstra on distance). Interface: `shortest_path(fixtures, start, goal)`
+  returns the list of fixture indices from `start` to `goal`, or None

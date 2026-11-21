@@ -1,5 +1,24 @@
+# macOS
 .DS_Store
+
+# Python
 __pycache__/
 *.py[cod]
 .venv/
 venv/
+.ipynb_checkpoints/
+
+# Editors and tools
+.vscode/
+.idea/
+.claude/
+*.swp
+
+# Blender: backups, working files and preview renders (the meshes are rebuilt by the scripts)
+*.blend
+*.blend1
+preview_*.png
+*.usdz
+
+# Outputs of runs
+*.log
