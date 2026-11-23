@@ -17,8 +17,7 @@ and the handling of unsuitable postures during the walk.
 
 - [x] 7. Feedforward `ẋ*`: a reference that moves in time, not only `p_servo` straight to the goal
 - [x] 8. Joint speed limit
-- [ ] 9. Transfer in joint space towards a posture found with inverse kinematics (now it is a
-  straight line of the gripper: change it or compare the two, see experiment 27)
+- [x] 9. Transfer in joint space towards a posture found with inverse kinematics
 - [x] 10. Latch accuracy: the idea says about 1 mm, now the threshold gives about 1 cm (tighter
   threshold in the approach phase)
 
@@ -33,11 +32,11 @@ and the handling of unsuitable postures during the walk.
 
 ## D. Manipulation: the whole task
 
-- [ ] 16. Payload in the scene, on a fixture
-- [ ] 17. Grasp: the payload follows the gripper (`payload.T = fkine * offset` at every step)
-- [ ] 18. Release on the goal fixture
-- [ ] 19. Relay: if the goal is too far, put the payload down, take a step, pick it up again
-- [ ] 20. Whole task: walk, pick, (relay), place, with a check of the success criteria
+- [x] 16. Payload in the scene, on a fixture
+- [x] 17. Grasp: the payload follows the gripper (`payload.T = fkine * offset` at every step)
+- [x] 18. Release on the goal fixture
+- [x] 19. Relay: if the goal is too far, put the payload down, take a step, pick it up again
+- [x] 20. Whole task: walk, pick, (relay), place, with sampled clearance and placement checks
 
 ## E. Experiments (table of the final idea)
 
@@ -57,7 +56,7 @@ and the handling of unsuitable postures during the walk.
   `Scene`
 - [ ] 31. Command-line options (which experiment, payload position, without Swift); the experiments
   must also run without Swift
-- [ ] 32. README: how to install and run
+- [x] 32. README: how to install and run
 
 ## G. Delivery
 
@@ -70,6 +69,5 @@ and the handling of unsuitable postures during the walk.
 
 ## H. Algorithm to find the shortest path
 
-- [ ] Algorithm that chooses the fixtures of the walk (Artem). For now `shortest_path` in `main.py`
-  is a placeholder (Dijkstra on distance). Interface: `shortest_path(fixtures, start, goal)`
-  returns the list of fixture indices from `start` to `goal`, or None
+- [x] BFS on a fixture graph built with inverse kinematics. `Planner.path(start, goal)` returns
+  fixture indices or `None`. The mission planner simulates candidate routes before returning them.

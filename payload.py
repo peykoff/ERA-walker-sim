@@ -1,0 +1,36 @@
+from itertools import product
+
+import numpy as np
+import spatialgeometry as sg
+import spatialmath as sm
+
+from era_arm import SCALE
+from station import grasp
+
+SIZE = np.array([1.0, 1.0, 0.8]) * SCALE
+HEIGHT = SIZE[2]
+COLORS = [(0.96, 0.62, 0.17, 1), (0.23, 0.59, 0.87, 1), (0.64, 0.41, 0.81, 1)]
+POINTS = np.array(list(product((-0.5, 0, 0.5), (-0.5, 0, 0.5), (0, 0.5, 1)))) * SIZE
+
+
+def cargo_grasp(pose):
+    return grasp(pose * sm.SE3.Tz(HEIGHT))
+
+
+class Payload:
+    def __init__(self, pose):
+        self.pose = pose
+        self.shape = None
+
+    def add(self, env, color):
+        self.shape = sg.Cuboid(scale=SIZE.tolist(), pose=self.pose * sm.SE3.Tz(HEIGHT / 2), color=color)
+        env.add(self.shape)
+
+    def move(self, pose):
+        self.pose = pose
+        if self.shape is not None:
+            self.shape.T = pose * sm.SE3.Tz(HEIGHT / 2)
+
+    def points(self, pose=None):
+        pose = self.pose if pose is None else pose
+        return POINTS @ pose.R.T + pose.t

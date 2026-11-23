@@ -2,6 +2,7 @@ import numpy as np
 import roboticstoolbox as rtb
 
 from era_arm import SCALE
+from trajectory import smooth
 
 
 class Controller:
@@ -34,7 +35,7 @@ class Controller:
         """Joint speeds (rad/s) for the gripper speed v."""
         return self.limit_speed(self.dls(arm.jacobe(arm.q), v))
 
-    def move_to(self, env, arm, goal, threshold=0.001, max_time=30.0):
+    def move_to(self, env, arm, goal, threshold=0.001, max_time=30.0, observe=None):
         """Go to a fixed goal. True if it arrived, False if max_time ran out."""
         t = 0.0
         while t < max_time:
@@ -44,11 +45,13 @@ class Controller:
                 return True
             arm.qd = self.joint_speeds(arm, v)
             env.step(self.dt)
+            if observe is not None and observe() is False:
+                break
             t = t + self.dt
         arm.qd = np.zeros(arm.n)
         return False
 
-    def follow(self, env, arm, phase):
+    def follow(self, env, arm, phase, observe=None):
         """Track the moving reference of a phase: v = v_ref + gain * error. Returns the max lag (m)."""
         t = 0.0
         worst = 0.0
@@ -67,6 +70,25 @@ class Controller:
 
             arm.qd = self.joint_speeds(arm, v)
             env.step(self.dt)
+            if observe is not None and observe() is False:
+                arm.qd = np.zeros(arm.n)
+                return None
             t = t + self.dt
             worst = max(worst, np.linalg.norm(T_ref.t - Te.t) / SCALE)
         return worst
+
+    def follow_joints(self, env, arm, goal, observe):
+        start = arm.q.copy()
+        delta = goal - start
+        duration = max(3.0, 1.875 * np.max(np.abs(delta)) / self.qd_max)
+        steps = int(np.ceil(duration / self.dt))
+        for k in range(steps):
+            u = k / steps
+            reference = start + smooth(u) * delta
+            speed = 30 * u**2 * (1 - u)**2 / (steps * self.dt)
+            arm.qd = self.limit_speed(speed * delta + self.gain * (reference - arm.q))
+            env.step(self.dt)
+            if observe() is False:
+                arm.qd = np.zeros(arm.n)
+                return False
+        return True

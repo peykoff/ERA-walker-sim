@@ -57,6 +57,17 @@ class EraArm(rtb.Robot):
         self.qr = np.array([np.pi / 2, 0, 0.2, 1.4, np.pi - 1.6, 0, -np.pi / 2])
         self.q = self.qr.copy()
 
+    def posture(self, goal, seed=None):
+        result = self.ikine_LM(self.base.inv() * goal, q0=self.qr if seed is None else seed,
+                               slimit=5, joint_limits=False, seed=0)
+        return result.q if result.success else None
+
+    def body_points(self, q, trim=0.6 * SCALE):
+        joints = np.array([frame.t for frame in self.fkine_all(q)])
+        arc = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(joints, axis=0), axis=1))]
+        samples = np.linspace(trim, arc[-1] - trim, 45)
+        return np.column_stack([np.interp(samples, arc, axis) for axis in joints.T])
+
     def swap_base(self, fixture):
         """Change of base: the free gripper, latched on `fixture`, becomes the base.
 

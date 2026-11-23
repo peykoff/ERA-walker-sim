@@ -37,6 +37,13 @@ class Module:
         """Pose of the free gripper `height` above the module at (s, angle_deg), facing the module."""
         return self.fixture(s, angle_deg) * sm.SE3(0, 0, height) * sm.SE3.Ry(np.pi)
 
+    def clearance(self, points):
+        x, y, z = np.atleast_2d(points).T
+        dr = np.hypot(y, z - self.height) - self.radius
+        dx = np.abs(x) - 6.5 * SCALE
+        outside = np.hypot(np.maximum(dx, 0), np.maximum(dr, 0))
+        return float((outside + np.minimum(np.maximum(dx, dr), 0)).min())
+
     def fixtures(self):
         """Fixtures on the upper half of the module: 5 rings 3 m apart, at -90, -45, 0, 45, 90 deg."""
         fixtures = []

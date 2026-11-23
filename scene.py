@@ -4,6 +4,7 @@ import spatialmath as sm
 import swift
 
 from era_arm import SCALE, mesh
+from payload import COLORS
 
 ORANGE = (0.92, 0.41, 0.20, 1.0)
 GREEN = (0.20, 0.75, 0.35, 1.0)
@@ -12,7 +13,7 @@ GREEN = (0.20, 0.75, 0.35, 1.0)
 class Scene:
     """Swift with the module, its fixtures (the goal one in green) and the arm."""
 
-    def __init__(self, module, fixtures, goal_index):
+    def __init__(self, module, fixtures, goal_index=None, pads=(), goals=()):
         # region 3D meshes (vibe-coded)
         # Lights on the side of the camera (the default ones of Swift light the other side)
         center = np.array([0.0, 0.0, module.height])
@@ -36,6 +37,10 @@ class Scene:
             if i == goal_index:
                 color = GREEN
             self.env.add(sg.Cylinder(radius=0.3 * SCALE, length=0.05 * SCALE, pose=fixtures[i], color=color))
+
+        for i, pad in enumerate(pads):
+            color = COLORS[goals.index(i)] if i in goals else (0.55, 0.56, 0.58, 1.0)
+            self.env.add(sg.Cuboid(scale=[0.8 * SCALE, 0.8 * SCALE, 0.035 * SCALE], pose=pad, color=color))
 
     def add_arm(self, arm):
         """Draw the arm (and the gripper of its base)."""

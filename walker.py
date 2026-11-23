@@ -1,72 +1,151 @@
 import numpy as np
+import spatialmath as sm
 
 from era_arm import SCALE
+from payload import HEIGHT, SIZE, cargo_grasp
 from station import grasp
 from trajectory import Phase
 
 
-class Walker:
-    """Makes the arm walk on the module like an inchworm, one step at a time."""
+def nearest(q, reference):
+    return reference + (q - reference + np.pi) % (2 * np.pi) - np.pi
 
+
+class Walker:
     def __init__(self, env, arm, module, controller, lift_height=0.5, latch_threshold=0.0001):
-        self.env = env
-        self.arm = arm
-        self.module = module
-        self.controller = controller
-        self.lift_height = lift_height * SCALE      # how high the gripper goes between two fixtures (0.5 m real)
-        self.latch_threshold = latch_threshold      # error at which the gripper latches: about 1 mm real
+        self.env, self.arm, self.module, self.controller = env, arm, module, controller
+        self.lift_height = lift_height * SCALE
+        self.latch_threshold = latch_threshold
+        self.cargo = []
+        self.held = None
+        self.obstacles = []
+        self.errors = []
+        self.min_gap = np.inf
 
     def stand_on(self, base_fixture, free_fixture):
-        """Start: base on base_fixture, free gripper latched on free_fixture."""
         self.arm.base = base_fixture
-        # Inverse kinematics only finds this starting posture (ikine_LM works in the frame of the base)
-        start = self.arm.ikine_LM(self.arm.base.inv() * grasp(free_fixture), q0=self.arm.qr,
-                                  joint_limits=False, seed=0)
-        self.arm.q = start.q
+        self.set_obstacles()
+        for seed in (self.arm.qr, -self.arm.qr):
+            q = self.arm.posture(grasp(free_fixture), seed)
+            if q is not None and self.clearance(q) >= -self.latch_threshold:
+                self.arm.q = q
+                return True
+        return False
 
-    def step(self, from_fixture, to_fixture):
-        """Move the free gripper from one fixture to the next one. True if it latched."""
-        s1, a1 = self.module.place(from_fixture)
-        s2, a2 = self.module.place(to_fixture)
+    def set_obstacles(self, exclude=None):
+        self.obstacles = [(box.pose.t + box.pose.R[:, 2] * HEIGHT / 2, box.pose.R)
+                          for i, box in enumerate(self.cargo) if i != exclude]
+
+    def box_gap(self, points):
+        return min(((np.abs((points - center) @ rotation) - SIZE / 2).max(axis=1).min()
+                    for center, rotation in self.obstacles), default=np.inf)
+
+    def carried_pose(self, q):
+        return grasp(self.arm.fkine(q)) * sm.SE3.Tz(-HEIGHT)
+
+    def clearance(self, q):
+        points = self.arm.body_points(q)
+        gap = min(self.module.clearance(points), self.box_gap(points))
+        if self.held is not None:
+            box = self.cargo[self.held]
+            carried = box.points(self.carried_pose(q))
+            gap = min(gap, self.module.clearance(carried), self.box_gap(carried))
+        return gap
+
+    def observe(self):
+        if self.held is not None:
+            self.cargo[self.held].move(self.carried_pose(self.arm.q))
+        gap = self.clearance(self.arm.q)
+        self.min_gap = min(self.min_gap, gap)
+        return bool(gap >= -self.latch_threshold)
+
+    def transfer_posture(self, goal, above):
+        q0 = self.arm.q.copy()
+        candidates = []
+        for seed in (q0, self.arm.qr, -self.arm.qr):
+            q_on = self.arm.posture(goal, seed)
+            q = self.arm.posture(above, seed if q_on is None else q_on)
+            if q is None:
+                continue
+            q = nearest(q, q0)
+            gap = min(self.clearance(q0 + u * (q - q0)) for u in np.linspace(0, 1, 25))
+            if gap >= -self.latch_threshold:
+                candidates.append((gap < 0.3 * SCALE, np.max(np.abs(q - q0)), q))
+        if not candidates:
+            return None
+        return min(candidates, key=lambda candidate: candidate[:2])[2]
+
+    def surface_pose(self, pose):
+        s, angle = self.module.place(pose)
+        height = np.hypot(pose.t[1], pose.t[2] - self.module.height) - self.module.radius
+        return s, angle, max(0.0, float(height))
+
+    def reach(self, goal):
+        s1, a1, h1 = self.surface_pose(self.arm.fkine(self.arm.q))
+        s2, a2, h2 = self.surface_pose(goal)
         h = self.lift_height
-        phases = [
-            Phase("lift", self.module, (s1, a1, 0.0), (s1, a1, h)),        # up along the normal
-            Phase("transfer", self.module, (s1, a1, h), (s2, a2, h)),      # around the module
-            Phase("approach", self.module, (s2, a2, h), (s2, a2, 0.0)),    # down along the normal
-        ]
-        for phase in phases:
-            worst = self.controller.follow(self.env, self.arm, phase)
-            print("%-9s %4.1f s, farthest from the reference: %.1f cm" % (phase.name, phase.duration, worst * 100))
+        lift = Phase('lift', self.module, (s1, a1, h1), (s1, a1, h1 + h))
+        approach = Phase('approach', self.module, (s2, a2, h2 + h), (s2, a2, h2))
+        try:
+            if self.controller.follow(self.env, self.arm, lift, self.observe) is None:
+                return False
+            q_above = self.transfer_posture(goal, goal * sm.SE3.Tz(-h))
+            if q_above is None or not self.controller.follow_joints(self.env, self.arm, q_above, self.observe):
+                return False
+            if self.controller.follow(self.env, self.arm, approach, self.observe) is None:
+                return False
+            if not self.controller.move_to(self.env, self.arm, goal, threshold=self.latch_threshold,
+                                           observe=self.observe):
+                return False
+            self.errors.append(np.linalg.norm(self.arm.fkine(self.arm.q).t - goal.t) / SCALE)
+            return True
+        finally:
+            self.arm.qd = np.zeros(self.arm.n)
 
-        # Latch: stay on the fixture until the error is about 1 mm
-        goal = grasp(to_fixture)
-        if not self.controller.move_to(self.env, self.arm, goal, threshold=self.latch_threshold):
-            print("time is over: the gripper did not latch")
+    def perform(self, action, planner):
+        kind, item, *pad = action
+        if kind == 'step':
+            if self.held is not None:
+                return False
+            fixture = planner.fixtures[item]
+            self.set_obstacles()
+            if not self.reach(grasp(fixture)):
+                return False
+            self.arm.swap_base(fixture)
+        elif kind == 'pick':
+            if self.held is not None:
+                return False
+            self.set_obstacles(item)
+            if not self.reach(cargo_grasp(self.cargo[item].pose)):
+                return False
+            self.held = item
+        elif kind == 'place':
+            if self.held != item:
+                return False
+            target = planner.pads[pad[0]]
+            self.set_obstacles(item)
+            if not self.reach(cargo_grasp(target)):
+                return False
+            self.cargo[item].move(self.carried_pose(self.arm.q))
+            if np.linalg.norm(self.cargo[item].pose.t - target.t) > self.latch_threshold:
+                return False
+            self.held = None
+        else:
             return False
-        error = np.linalg.norm(self.arm.fkine(self.arm.q).t - goal.t) / SCALE
-        print("latch     error %.2f mm" % (error * 1000))
         return True
 
+    def step(self, from_fixture, to_fixture):
+        return self.reach(grasp(to_fixture))
+
     def walk(self, route):
-        """Walk along a route of fixtures (base on route[0], free gripper on route[1]) to its end."""
-        base_index = 0
-        free_index = 1
-        n_steps = 0
+        base_index, free_index = 0, 1
         while True:
-            # the free gripper goes to the next fixture forward, skipping the one of the base
             target = free_index + 1
             if target == base_index:
-                target = target + 1
+                target += 1
             if target >= len(route):
-                print("end of the route after", n_steps, "steps")
                 return True
-
-            n_steps = n_steps + 1
-            print("step", n_steps, ": free gripper from fixture", free_index, "to fixture", target)
             if not self.step(route[free_index], route[target]):
                 return False
-
-            # Change of base: the gripper just latched becomes the base, the old base the free gripper
             self.arm.swap_base(route[target])
-            free_index = base_index
-            base_index = target
+            free_index, base_index = base_index, target
