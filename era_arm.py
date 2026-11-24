@@ -6,10 +6,11 @@ import spatialgeometry as sg
 import spatialmath as sm
 from roboticstoolbox import ET
 
-SCALE = 0.1
+SCALE = 0.1 # swift scale
 
 
 # region 3D meshes (vibe-coded with AI, outside the course)
+
 MESH_DIR = Path(__file__).resolve().parent / "meshes"
 
 
@@ -20,18 +21,30 @@ def mesh(part, pose):
 
 
 class EraArm(rtb.Robot):
+
     def __init__(self):
+
         a = 0.3 * SCALE    # gripper -> roll joint
         b = 0.5 * SCALE    # roll -> yaw joint
         c = 0.5 * SCALE    # yaw -> pitch joint
         L = 4.3 * SCALE    # pitch -> elbow (one limb)
 
+        self.a, self.b, self.c, self.L = a, b, c, L
+
+        # Distance from the face of a gripper to its yaw joint, along the axis of the gripper
+        self.wrist = a + b
+
+        # Longest distance between the two yaw joints (elbow and pitches straight)
+        self.reach = 2 * c + 2 * L
+
         ets = (ET.tz(a) * ET.Rz() * ET.tz(b) * ET.Ry() * ET.tz(c) * ET.Rx()
                * ET.tz(L) * ET.Rx() * ET.tz(L)
                * ET.Rx() * ET.tz(c) * ET.Ry() * ET.tz(b) * ET.Rz() * ET.tz(a))
+
         super().__init__(ets, name="ERA")
 
         # region 3D meshes (vibe-coded with AI, outside the course)
+        
         # Link i starts at joint i, so it carries the part that goes from joint i to the next
         # joint. The second half of the arm reuses the parts of the first half: turned by half
         # a turn and attached by their other end.
@@ -58,11 +71,23 @@ class EraArm(rtb.Robot):
         self.q = self.qr.copy()
 
     def posture(self, goal, seed=None):
+        """Joint angles that put the free gripper on `goal` (world frame), or None.
+
+        Numerical inverse kinematics (Levenberg-Marquardt) from `seed` (default: qr),
+        without joint limits. Different seeds can give different solutions: the arm
+        is redundant (7 joints for a 6D pose).
+        """
         result = self.ikine_LM(self.base.inv() * goal, q0=self.qr if seed is None else seed,
                                slimit=5, joint_limits=False, seed=0)
         return result.q if result.success else None
 
     def body_points(self, q, trim=0.6 * SCALE):
+        """45 points along the axis of the arm in posture q, for the clearance checks.
+
+        The first and last `trim` of the arm are left out: there the grippers touch
+        the fixtures by design. The points are on the axis: the thickness of the
+        links is not taken into account.
+        """
         joints = np.array([frame.t for frame in self.fkine_all(q)])
         arc = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(joints, axis=0), axis=1))]
         samples = np.linspace(trim, arc[-1] - trim, 45)
@@ -85,12 +110,15 @@ class EraArm(rtb.Robot):
         self.q = np.array([q[6], -q[5], q[4], q[3], q[2], -q[1], q[0]])
         self.qd = np.zeros(self.n)
         self.base = fixture
+
         # region 3D meshes (vibe-coded with AI, outside the course)
+
         if self.base_mesh is not None:
             self.base_mesh.T = fixture    # the base gripper is drawn on the new base
         # endregion
 
     # region 3D meshes (vibe-coded with AI, outside the course)
+
     def base_gripper(self):
         """The gripper that holds the base fixture, as a 3D part to add to Swift."""
         self.base_mesh = mesh("gripper", self.base)

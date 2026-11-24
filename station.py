@@ -7,9 +7,13 @@ from era_arm import SCALE
 def grasp(f):
     """Pose of the free gripper latched on fixture f, facing it."""
     # Half a turn about y, as in EraArm.swap_base: after the swap the base frame is the fixture frame
+    
+    # REVIEW(cleanup): misleading comment below, pi is the half turn that makes the gripper face
+    # the fixture, not an angle of approach. Rewrite or remove it.
     return f * sm.SE3.Ry(np.pi) #angle of approach to the target (radiants)
 
 
+# REVIEW(cleanup): not used anywhere in the project. Keep it or remove it?
 def distance(f1, f2):
     """Distance between two fixtures, in real meters."""
     return np.linalg.norm(f1.t - f2.t) / SCALE
@@ -18,8 +22,10 @@ def distance(f1, f2):
 class Module:
     """The cylindrical module of the station: along x, 13 m long, with fixtures on it."""
 
-    def __init__(self, radius=2.1, height=0.6):
+    def __init__(self, radius=2.1, length=13.0, height=0.6):
+
         self.radius = radius * SCALE    # radius of the module (2.1 m real)
+        self.half_length = length / 2 * SCALE    # from the middle to one end (6.5 m real)
         self.height = height            # height of its axis above the floor of Swift
 
     def fixture(self, s, angle_deg=0.0):
@@ -38,9 +44,14 @@ class Module:
         return self.fixture(s, angle_deg) * sm.SE3(0, 0, height) * sm.SE3.Ry(np.pi)
 
     def clearance(self, points):
+        """Signed distance (Swift units) of the closest point from the module.
+
+        Positive outside, negative inside: the module is a closed cylinder
+        (side and both end caps).
+        """
         x, y, z = np.atleast_2d(points).T
         dr = np.hypot(y, z - self.height) - self.radius
-        dx = np.abs(x) - 6.5 * SCALE
+        dx = np.abs(x) - self.half_length
         outside = np.hypot(np.maximum(dx, 0), np.maximum(dr, 0))
         return float((outside + np.minimum(np.maximum(dx, dr), 0)).min())
 
