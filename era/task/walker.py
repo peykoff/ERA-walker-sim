@@ -1,10 +1,10 @@
 import numpy as np
 import spatialmath as sm
 
-from era_arm import SCALE
-from payload import HEIGHT, SIZE, cargo_grasp
-from station import grasp
-from trajectory import Phase
+from era.model.arm import SCALE
+from era.model.payload import HEIGHT, SIZE, cargo_grasp
+from era.model.station import grasp
+from era.control.trajectory import Phase
 
 
 def nearest(q, reference):

@@ -3,9 +3,9 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from era_arm import EraArm, SCALE
-from payload import cargo_grasp
-from station import Module, grasp
+from era.model.arm import EraArm, SCALE
+from era.model.payload import cargo_grasp
+from era.model.station import Module, grasp
 
 
 @dataclass(frozen=True)

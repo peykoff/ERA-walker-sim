@@ -1,0 +1,8 @@
+# Line endings: LF in the repository, the native ones in the working copy
+* text=auto
+
+# Binary files
+*.glb binary
+*.png binary
+*.blend binary
+*.pdf binary

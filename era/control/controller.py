@@ -1,12 +1,26 @@
 import numpy as np
 import roboticstoolbox as rtb
 
-from era_arm import SCALE
-from trajectory import smooth
+from era.model.arm import SCALE
+from era.control.trajectory import PEAK, smooth, smooth_rate
 
 
 class Controller:
-    """Resolved-rate control of the free gripper, online in Swift."""
+    """Resolved-rate control of the free gripper, online in Swift.
+
+    Parameters:
+        gain         lambda, how fast the error goes to zero [1/s]
+        dt           time of one control step [s]
+        feedforward  add the speed of the reference (x_dot*) to the feedback
+        qd_max       joint speed limit [rad/s]: all joints are slowed by the same factor
+        w_damp       manipulability below which the damping starts
+        lambda_max   damping at manipulability 0
+    """
+    # REVIEW(cleanup): docstring above written in the cleanup. Check it.
+    # REVIEW(cleanup): left for later (with sim/ and the experiments):
+    #   - the loops (env.step) are inside the controller; in the course the controller only
+    #     returns the joint speeds (compute_qdot) and the loop is in the script;
+    #   - move_to and follow_joints return True/False, follow returns the lag or None.
 
     def __init__(self, gain=0.5, dt=0.005, feedforward=True, qd_max=0.5, w_damp=0.04, lambda_max=0.05):
         self.gain = gain                # how fast the error goes to zero (1/s)
@@ -78,17 +92,25 @@ class Controller:
         return worst
 
     def follow_joints(self, env, arm, goal, observe):
+        """Move the joints from arm.q to `goal` along a quintic profile (transfer phase).
+
+        Reference q*(u) = q0 + smooth(u) (goal - q0), plus a proportional correction
+        gain * (q* - q). The duration is set so that the fastest joint peaks at qd_max.
+        Returns False if observe() stops the motion (contact), True otherwise.
+        """
+        # REVIEW(cleanup): docstring above, PEAK, smooth_rate and the check of observe
+        # (it was called without checking None) changed in the cleanup. Check them.
         start = arm.q.copy()
         delta = goal - start
-        duration = max(3.0, 1.875 * np.max(np.abs(delta)) / self.qd_max)
+        duration = max(3.0, PEAK * np.max(np.abs(delta)) / self.qd_max)
         steps = int(np.ceil(duration / self.dt))
         for k in range(steps):
             u = k / steps
             reference = start + smooth(u) * delta
-            speed = 30 * u**2 * (1 - u)**2 / (steps * self.dt)
+            speed = smooth_rate(u) / (steps * self.dt)
             arm.qd = self.limit_speed(speed * delta + self.gain * (reference - arm.q))
             env.step(self.dt)
-            if observe() is False:
+            if observe is not None and observe() is False:
                 arm.qd = np.zeros(arm.n)
                 return False
         return True

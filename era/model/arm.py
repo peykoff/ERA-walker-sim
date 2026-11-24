@@ -11,7 +11,7 @@ SCALE = 0.1 # swift scale
 
 # region 3D meshes (vibe-coded with AI, outside the course)
 
-MESH_DIR = Path(__file__).resolve().parent / "meshes"
+MESH_DIR = Path(__file__).resolve().parent.parent.parent / "meshes"
 
 
 def mesh(part, pose):
@@ -34,8 +34,9 @@ class EraArm(rtb.Robot):
         # Distance from the face of a gripper to its yaw joint, along the axis of the gripper
         self.wrist = a + b
 
-        # Longest distance between the two yaw joints (elbow and pitches straight)
-        self.reach = 2 * c + 2 * L
+        # Longest distance between the two yaw joints (elbow and pitches straight).
+        # Not called `reach`: rtb.Robot already has a read-only property with that name
+        self.span = 2 * c + 2 * L
 
         ets = (ET.tz(a) * ET.Rz() * ET.tz(b) * ET.Ry() * ET.tz(c) * ET.Rx()
                * ET.tz(L) * ET.Rx() * ET.tz(L)

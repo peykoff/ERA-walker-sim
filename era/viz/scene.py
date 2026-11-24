@@ -3,8 +3,8 @@ import spatialgeometry as sg
 import spatialmath as sm
 import swift
 
-from era_arm import SCALE, mesh
-from payload import COLORS
+from era.model.arm import SCALE, mesh
+from era.model.payload import COLORS
 
 ORANGE = (0.92, 0.41, 0.20, 1.0)
 GREEN = (0.20, 0.75, 0.35, 1.0)

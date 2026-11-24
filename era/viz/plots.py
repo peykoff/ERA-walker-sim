@@ -4,7 +4,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
 
-from payload import COLORS
+from era.model.payload import COLORS
 
 
 def link(ax, a, b, arrow=False, **style):

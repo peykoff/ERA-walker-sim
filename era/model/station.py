@@ -1,7 +1,7 @@
 import numpy as np
 import spatialmath as sm
 
-from era_arm import SCALE
+from era.model.arm import SCALE
 
 
 def grasp(f):

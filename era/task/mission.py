@@ -2,11 +2,11 @@ from dataclasses import dataclass
 
 import swift
 
-from controller import Controller
-from era_arm import EraArm
-from payload import COLORS, Payload
-from planner import bfs
-from walker import Walker
+from era.control.controller import Controller
+from era.model.arm import EraArm
+from era.model.payload import COLORS, Payload
+from era.task.planner import bfs
+from era.task.walker import Walker
 
 
 @dataclass

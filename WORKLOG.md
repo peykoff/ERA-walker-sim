@@ -1,0 +1,172 @@
+# ERA Walker: work log
+
+What we did on the code, why, and what is still open. Newest session at the bottom.
+Convention: open questions in the code are marked `# REVIEW(cleanup):`, find them with
+`grep -rn "REVIEW(cleanup)" .`
+
+---
+
+## 2026-11-24: analysis and restructure (branch `cleanup`)
+
+### Context
+
+Course requirements (`context/project_specs/00_project_rules.md` on `main`):
+
+| Requirement | Weight |
+|---|---|
+| Technical implementation: code runs, uses course concepts, organized and documented | 35% |
+| Analysis & interpretation: meaningful analysis, discussion of results and limits | 20% |
+| Visualization: clear, labeled plots that support the conclusions | 20% |
+| Presentation | 15% |
+| Teamwork: equal participation, clear split of tasks | 10% |
+
+- Minimum: task + comparison of two strategies + analysis. More is needed for a high grade.
+- Report and presentation: Introduction, Method, Demo/video, Plot analysis, Conclusion.
+- Dates: intermediate presentation 27 Nov (mandatory, not graded), final presentation and
+  delivery of report, code and slides 11 Dec.
+
+### State of the repository
+
+| Branch | Commit | Content |
+|---|---|---|
+| `main` | `a884c18` | v1: package `era/`, 7 experiments with predictions, `results/`, report almost done (names and contributions missing), proposal `proposal/final_idea.typ` |
+| `first-version` | `ab542e9` | v2: rewrite from scratch (orphan branch, no common history with `main`), online control in Swift, automatic planning (BFS), 2-3 cargo boxes |
+| `routing` | `ab542e9` | same commit as `first-version` |
+| `cleanup` | from `ab542e9` | this work |
+
+v2 compared with v1:
+
+| | v1 (`main`) | v2 (`first-version`) |
+|---|---|---|
+| Control in Swift | offline, then replay | online, as in the proposal |
+| Route | written by hand | BFS + check in simulation |
+| Payload | 1 | 2-3 boxes |
+| Experiments | 7 done | none |
+| Report | almost done | none |
+| Noise models, logging, time plots | yes | no |
+
+Experiments 21-27 of `TODO.md` are the same 7 experiments of v1; only 28 (whole task) is new.
+
+### Decisions
+
+- We work on v2, in the branch `cleanup` created from `first-version` (`ab542e9`).
+- Experiments and report will be ported from v1 (`main`), not rewritten from scratch.
+- `core.autocrlf true` in the repository config: the 17 files that looked modified only had
+  Windows line endings. Added `.gitattributes` (`* text=auto`) so it does not come back.
+- Commits are made by Mattia from Windows (git cannot delete its lock files from the shell
+  used by Claude).
+- Library in a package `era/`, one entry point `main.py` with `walk` and `cargo`, a folder
+  `experiments/` for the comparisons (to be created with the first experiment).
+
+### Changes
+
+1. `era_arm.py`, `station.py` (commit `71c734b`):
+   - `EraArm`: dimensions `a, b, c, L` as attributes, `wrist = a + b`, `reach = 2c + 2L`,
+     docstrings of `posture()` and `body_points()`.
+   - `Module`: `half_length` instead of the hard-coded `6.5`, docstring of `clearance()`.
+   - `REVIEW(cleanup)` flags on the comment of `grasp()` and on the unused `distance()`.
+2. Bug found while checking: `rtb.Robot` already has a read-only property `reach`, so
+   `self.reach = ...` stopped `EraArm()`. Renamed to `span` (in `era/arm.py`).
+3. Restructure (to commit):
+
+   | Before | After |
+   |---|---|
+   | `era_arm.py` | `era/arm.py` (`MESH_DIR` one folder up) |
+   | `station.py`, `payload.py`, `trajectory.py`, `controller.py`, `walker.py`, `planner.py`, `mission.py`, `scene.py` | same name in `era/` |
+   | `routing_plot.py` | `era/plots.py` |
+   | `routing.py` (logic) | `era/scenario.py` |
+   | `routing.py` (command line) | `main.py cargo` |
+   | `main.py` | `main.py walk` |
+   | - | `era/__init__.py`, `.gitattributes` |
+
+   Imports inside `era/` are relative (`from .arm import SCALE`). `README.md` rewritten
+   (commands, fixture numbering, table of the files). `REVIEW(cleanup)` flag on the `6.5`
+   in `scenario.read_layout`.
+
+   New commands:
+
+   ```
+   python main.py walk  [--start I] [--tip J] [--goal K] [--headless]
+   python main.py cargo (--random | --manual mission.json)
+   ```
+
+4. Check, old code (`ab542e9`) against new code, same results:
+
+   | Command | Result |
+   |---|---|
+   | `walk --headless` | path [2, 5, 20], 2 steps, 27.8 s, max latch error 0.571 mm |
+   | `cargo --manual` (example of the README) | 3/3 delivered, 7 actions, 97.8 s, identical `routing.png` |
+
+5. Sub-folders in `era/`, named after the sections of the proposal (Robot model, Control,
+   Task, Visualization):
+
+   | Folder | Files |
+   |---|---|
+   | `era/model/` | `arm.py`, `station.py`, `payload.py` |
+   | `era/control/` | `trajectory.py`, `controller.py` |
+   | `era/task/` | `walker.py`, `planner.py`, `mission.py`, `scenario.py` |
+   | `era/viz/` | `scene.py`, `plots.py` |
+
+   Absolute imports (`from era.model.arm import EraArm`), `MESH_DIR` three folders up, one
+   `__init__.py` with a docstring per folder. `SCALE` stays in `era/model/arm.py`: an
+   `era/units.py` for it alone was tried and removed (one file more for one constant). Checked again: same results as before
+   (walk 27.8 s, 0.571 mm; cargo 3/3, 7 actions, 97.8 s, identical `routing.png`).
+
+   Is it coherent with the course? The course does not ask for a folder layout, only for
+   organized and documented code. Its exercises (lesson 8) split the *script* (world,
+   simulation loop, logging, plots) from the *module* (the controller, the "Think" of
+   Sense-Think-Act). The folders follow this split. One difference is left in the code:
+   our `Controller.move_to` and `follow` run the loop themselves (`env.step`), while in the
+   course the controller only returns the joint speeds (`compute_qdot`) and the loop is in
+   the script. To fix when we clean `controller.py`.
+
+6. `era/control/trajectory.py` (approved, flagged to check again): `smooth_rate()` (derivative
+   of `smooth`, checked against the numerical derivative: difference 1e-9) and `PEAK = 1.875`,
+   not used yet; docstring of `Phase` (average vs peak speed, straight path only when s and
+   angle stay the same); comment on `Phase.name`. Walk unchanged (27.8 s, 0.571 mm).
+
+7. `era/control/controller.py` (approved, flagged to check again): docstring of the class
+   (parameters) and of `follow_joints`; `follow_joints` uses `PEAK` and `smooth_rate()`
+   instead of `1.875` and `30 * u**2 * (1 - u)**2`; `follow_joints` checks that `observe` is
+   not None before calling it (it crashed without it). Left for later, with a flag: loop
+   outside the controller as in the course, uniform return values. Walk and cargo unchanged.
+
+### Open review flags
+
+| File | Flag |
+|---|---|
+| `era/model/station.py` | misleading comment in `grasp()` (pi is the half turn, not an angle of approach) |
+| `era/model/station.py` | `distance()` not used: keep or remove? |
+| `era/task/scenario.py` | `6.5` hard-coded in `read_layout`: use `Module.half_length` |
+| `era/control/trajectory.py` | `smooth_rate()` added in the cleanup, check it |
+| `era/control/trajectory.py` | `PEAK` added in the cleanup, check it |
+| `era/control/trajectory.py` | docstring of `Phase` written in the cleanup, check it |
+| `era/control/trajectory.py` | comment on `Phase.name` added in the cleanup, check it |
+| `era/control/controller.py` | docstring of the class written in the cleanup, check it |
+| `era/control/controller.py` | later: loop outside the controller (as in the course), uniform return values |
+| `era/control/controller.py` | `follow_joints`: docstring, `PEAK`, `smooth_rate`, check of `observe` changed in the cleanup, check them |
+
+### Proposed, not applied yet
+
+- Nothing for now.
+
+### Known issues (not fixed)
+
+- Clearance is computed on points along the axis of the arm: the thickness of the links is
+  ignored, so "the arm never touches the module" is not really checked.
+- `rtb.p_servo` uses one threshold on the sum of position and orientation errors.
+- Planning simulates every candidate route in headless Swift: slow (about 50 s for the cargo
+  example), the time should be measured and reported.
+- `results/` is not in `.gitignore`: decide whether the figures are committed (v1 did it).
+- A stale lock file `.git/stale-index-lock-claude-1` was left by a failed `git add`: it can
+  be deleted.
+
+### Next steps
+
+1. Go on with the cleanup file by file: `walker`, `planner`
+   (use `arm.wrist` and `arm.span` instead of `0.8` and `9.6`), `mission`, `scenario`.
+2. Update `TODO.md` (items 30 and 31 are partly done).
+3. `era/sim/`: environment without Swift and log of a run (time series).
+4. Experiments in `experiments/`, ported from v1, plus planning greedy vs BFS and the whole task.
+5. Section C of `TODO.md`: joint limits, monitor, recovery.
+6. Report (from the one of v1), video, slides.

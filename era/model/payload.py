@@ -4,8 +4,8 @@ import numpy as np
 import spatialgeometry as sg
 import spatialmath as sm
 
-from era_arm import SCALE
-from station import grasp
+from era.model.arm import SCALE
+from era.model.station import grasp
 
 SIZE = np.array([1.0, 1.0, 0.8]) * SCALE
 HEIGHT = SIZE[2]
