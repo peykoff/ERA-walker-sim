@@ -131,6 +131,22 @@ Experiments 21-27 of `TODO.md` are the same 7 experiments of v1; only 28 (whole 
    not None before calling it (it crashed without it). Left for later, with a flag: loop
    outside the controller as in the course, uniform return values. Walk and cargo unchanged.
 
+8. Base structure and documentation (approved):
+   - `results/routing.png` deleted: it was committed by mistake in `46a4c51` (output of a
+     check). Decided: `results/` is not added to `.gitignore`.
+   - Placeholder files, with only a docstring of what they will contain ("not implemented
+     yet: part of the base structure"): `era/control/monitor.py`, `era/sim/` (`env.py`,
+     `log.py`), `experiments/` (`__main__.py` and E1-E9: `gain`, `feedforward`, `damping`,
+     `noise`, `drift`, `reach`, `transfer`, `planning`, `whole_task`). E8 `planning` (greedy
+     of the proposal vs BFS) is new, not in TODO.md. They import without errors and do nothing.
+   - A `README.md` in `era/model`, `era/control`, `era/task`, `era/viz`, `era/sim`,
+     `experiments`, `results`, `report`: what the folder is for, its files, the key idea,
+     the open points. The one of `experiments/` says that it is only a base structure.
+   - Root `README.md`: short description, project structure (with the placeholders), how it
+     works (from `main.py` down to `model/`), conventions. `era/__init__.py` lists `sim/` and
+     `monitor`.
+   - Checked: walk 27.8 s, 0.571 mm; cargo 3/3, 7 actions, 97.8 s, identical `routing.png`.
+
 ### Open review flags
 
 | File | Flag |
@@ -157,16 +173,13 @@ Experiments 21-27 of `TODO.md` are the same 7 experiments of v1; only 28 (whole 
 - `rtb.p_servo` uses one threshold on the sum of position and orientation errors.
 - Planning simulates every candidate route in headless Swift: slow (about 50 s for the cargo
   example), the time should be measured and reported.
-- `results/` is not in `.gitignore`: decide whether the figures are committed (v1 did it).
-- A stale lock file `.git/stale-index-lock-claude-1` was left by a failed `git add`: it can
-  be deleted.
 
 ### Next steps
 
 1. Go on with the cleanup file by file: `walker`, `planner`
    (use `arm.wrist` and `arm.span` instead of `0.8` and `9.6`), `mission`, `scenario`.
 2. Update `TODO.md` (items 30 and 31 are partly done).
-3. `era/sim/`: environment without Swift and log of a run (time series).
-4. Experiments in `experiments/`, ported from v1, plus planning greedy vs BFS and the whole task.
+3. Implement `era/sim/env.py` and `era/sim/log.py` (placeholders exist).
+4. Implement the experiments in `experiments/` (placeholders E1-E9 exist), porting E1-E7 from v1.
 5. Section C of `TODO.md`: joint limits, monitor, recovery.
 6. Report (from the one of v1), video, slides.

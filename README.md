@@ -1,5 +1,10 @@
 # ERA Walker
 
+A simulated arm inspired by the European Robotic Arm (ERA) of the International Space Station:
+7 joints, symmetric, a gripper at both ends. It walks on a cylindrical module by latching its
+free gripper onto a fixture and then using it as its new base, and it moves cargo boxes between
+pads. Group project of the course Robot Control Applications (SUPSI, fall 2026).
+
 Install with `python -m pip install -r requirements.txt`.
 
 ## Run
@@ -36,27 +41,73 @@ Cargo starts and goals are added to the pads automatically.
 }
 ```
 
-## Code
+## Project structure
+
+Files marked *(placeholder)* are only a **base structure**: they hold a short description of
+what they will contain and are not implemented yet. Names and contents can still change.
+Every folder has a `README.md` with more details.
 
 ```
-main.py              entry point: walk and cargo
-era/
-  model/             the world
-    arm.py           EraArm: the 7-joint model (elementary transforms), inverse kinematics, change of base
-    station.py       Module: the cylinder, its fixtures, the distance of points from it
-    payload.py       Payload: the cargo boxes
-  control/           control of the free gripper
-    trajectory.py    Phase: references that move in time (quintic time scaling)
-    controller.py    Controller: resolved-rate control, damped pseudo-inverse, feedforward, joint speed limit
-  task/              the job
-    walker.py        Walker: step, pick and place (lift, transfer, approach, latch)
-    planner.py       Planner: graph of the fixtures, breadth-first search
-    mission.py       plan a mission, check it in a headless simulation, play it in Swift
-    scenario.py      missions from a JSON file or at random, the route as text
-  viz/               visual output
-    scene.py         Scene: the Swift window
-    plots.py         maps of the route and of the cargo (matplotlib)
-meshes/, blender/    3D parts of the arm and the module, and the Blender script that makes them
+ERA-walker-sim/
+  main.py                entry point: walk and cargo
+  era/                   the library (imported, never run directly)
+    model/               the world
+      arm.py             EraArm: kinematic chain, inverse kinematics, change of base, SCALE
+      station.py         Module: the cylinder, its fixtures, clearance
+      payload.py         Payload: the cargo boxes
+    control/             control of the free gripper (course concepts)
+      trajectory.py      Phase: references that move in time (quintic time scaling)
+      controller.py      Controller: resolved-rate control, damped pseudo-inverse, feedforward
+      monitor.py         (placeholder) safety monitor: manipulability, joint limits, clearance
+    task/                the job
+      walker.py          Walker: step, pick and place (lift, transfer, approach, latch)
+      planner.py         Planner: graph of the fixtures, breadth-first search
+      mission.py         plan a mission, check it in a headless simulation, play it in Swift
+      scenario.py        missions from a JSON file or at random
+    viz/                 visual output
+      scene.py           Scene: the Swift window
+      plots.py           maps of the route and of the cargo (matplotlib)
+    sim/                 (placeholder) simulation without Swift, for the experiments
+      env.py             (placeholder) environment: q = q + qd * dt
+      log.py             (placeholder) time series of a run
+  experiments/           (placeholder) comparisons of two strategies, E1-E9
+  results/               output of the runs, one folder per experiment
+  report/                report, slides and video
+  meshes/, blender/      3D parts of the arm and the module, and the Blender script that makes them
+  WORKLOG.md             what was done on the code, why, and what is open
+  TODO.md                list of the tasks of the project
 ```
 
-Run the commands from this folder: the modules are imported as `era.model.arm`, `era.task.mission`, ...
+## How it works
+
+```
+main.py walk / cargo
+   |
+   v
+task/mission ---- plan:  task/planner (graph of the fixtures, breadth-first search)
+   |              check: plays the route in a headless simulation, blocks the failing steps
+   v
+task/walker ----- every action: lift -> transfer -> approach -> latch
+   |
+   v
+control/ -------- trajectory (moving reference) -> controller (q_dot = J^+ (x_dot* + lambda e))
+   |
+   v
+model/ ---------- arm (kinematics), station (module, clearance), payload
+
+viz/ draws it (Swift, matplotlib)    sim/ will run it without Swift (experiments)
+```
+
+In the terms of the course (Sense-Think-Act): `control/` is the "Think" part, it turns the
+reference and the state of the arm into joint speeds; `model/` is the robot and its world;
+`main.py`, `experiments/` and `viz/` run the simulation and show the results.
+
+## Conventions
+
+- Run every command from this folder: the imports are absolute (`from era.model.arm import EraArm`).
+- Lengths: real meters in the interface (command line, JSON, printed results), Swift units
+  inside the code (real meters * `SCALE`, with `SCALE = 0.1`).
+- `# REVIEW(cleanup):` marks code to check again: `grep -rn "REVIEW(cleanup)" .`
+- `WORKLOG.md` is updated at every working session.
+- Branches: `main` = v1 (first version, with experiments and report), `first-version` = v2
+  (this code), `cleanup` = restructure of v2.
