@@ -22,3 +22,6 @@ preview_*.png
 
 # Outputs of runs
 *.log
+
+# Local work, not pushed (see local/*/README.md)
+local/

@@ -5,24 +5,86 @@ A simulated arm inspired by the European Robotic Arm (ERA) of the International 
 free gripper onto a fixture and then using it as its new base, and it moves cargo boxes between
 pads. Group project of the course Robot Control Applications (SUPSI, fall 2026).
 
-Install with `python -m pip install -r requirements.txt`.
+## Install
+
+```bash
+python -m venv .venv
+source .venv/bin/activate              # Windows: .venv\Scripts\activate
+python -m pip install -r requirements.txt
+```
+
+Run every command below from the project folder, with that environment active.
 
 ## Run
 
-```powershell
-python main.py walk                       # walk from fixture 2 to fixture 20, then show it in Swift
-python main.py walk --start 2 --goal 20 --headless
-python main.py cargo --random             # two or three random cargo boxes
-python main.py cargo --manual mission.json
+Two commands, `walk` and `cargo`. `python main.py -h`, `python main.py walk -h` and
+`python main.py cargo -h` list the options.
+
+### `walk`: the arm walks from one fixture to another
+
+```bash
+python main.py walk                              # 25 fixtures on rings, from the first to the last one
+python main.py walk --start 2 --goal 20          # between two chosen fixtures
+python main.py walk --start 2 --tip 5 --goal 20  # also where the free gripper is latched at the start
+python main.py walk --scattered                  # 6 to 10 fixtures at random, a new case each time
+python main.py walk --scattered --seed 5         # the same random case again
+python main.py walk --scattered --seed 5 --headless   # plan and check only, no Swift
 ```
 
-`walk` options: `--start` and `--goal` are fixture indices (0-24, see below), `--tip` is the
-fixture of the free gripper at the start (by default the first fixture of the path),
-`--headless` plans and checks the walk without opening Swift.
+| Option | What it does | Default |
+|---|---|---|
+| `--start I` | fixture of the base (index) | the first fixture |
+| `--goal K` | fixture to reach (index) | the last fixture |
+| `--tip J` | fixture of the free gripper at the start (index) | the first one that works, from the next fixture of the path |
+| `--scattered` | fixtures at random all around the module instead of on rings | off |
+| `--seed N` | seed of the scattered fixtures (with `--scattered`) | random, printed |
+| `--headless` | plan the walk and check it in a simulation without Swift | off |
 
-Fixtures are numbered ring by ring: index = 5 * r + k, with r = 0..4 the ring at
-s = -6, -3, 0, 3, 6 m and k = 0..4 the angle -90, -45, 0, 45, 90 deg (0 = top of the module).
-The defaults are fixture 2 (s = -6 m, top) and fixture 20 (s = 6 m, -90 deg).
+It prints the path (the fixtures the base goes through), the number of steps, the time and the
+largest error at the latches, then shows the walk in Swift. If no path exists, it says so.
+
+### `cargo`: the arm moves two or three cargo boxes to their goals
+
+```bash
+python main.py cargo --random                  # two or three cargo boxes at random
+python main.py cargo --manual mission.json     # cargo positions and goals from a file (below)
+```
+
+One of the two options is required. Both print the route and save the maps of the walker and
+of the cargo to `results/routing.png`; `cargo` does not open Swift.
+
+### The ISS model (only to rebuild `meshes/iss.glb`)
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --python blender/build_iss_igoal.py -- path/to/model.glb
+```
+
+With Blender (not the Python of the project) and the NASA model downloaded; add
+`--preview some/folder` at the end to also render two pictures. See the script for the steps.
+
+## The module and the station
+
+`walk` and `cargo` use the plain module: a cylinder 13 m long and 4.2 m wide. In Swift it stands
+up, with the Earth below as for Nauka on the real station, so the arm walks downwards from the
+first fixtures to the last ones.
+
+Without `--scattered` the module has 25 fixtures, numbered ring by ring: index = 5 * r + k, with
+r = 0..4 the ring at s = -6, -3, 0, 3, 6 m (s = -6 at the top) and k = 0..4 the angle -90, -45, 0,
+45, 90 deg around it (0 = the side towards the camera). `--scattered` puts 6 to 10 fixtures at
+random all around it, at least 1.5 m apart: the first one (the start) in the first 1.5 m, the last
+one (the goal) in the last 1.5 m.
+
+The International Space Station (`meshes/iss.glb`, from the NASA model "International Space
+Station (ISS) (D) (IGOAL)", made lighter by `blender/build_iss_igoal.py`, which also takes away
+the ERA arm folded on Nauka in the model) is drawn behind the module, apart from it and turned the
+same way: its Nauka is parallel to the module, 30 m away, out of reach of the arm, and its truss
+lies across. The module floats high above the floor of Swift (12 units, 120 m at 1:10), so the
+floor is out of sight.
+
+The next step is to put the module on the station in place of Nauka, with the arm avoiding the
+rest of the station.
+
+### Manual cargo missions
 
 Both `cargo` modes save the walker and cargo maps to `results/routing.png`.
 Save the example below as `mission.json` in the project directory for manual mode.
@@ -53,7 +115,7 @@ ERA-walker-sim/
   era/                   the library (imported, never run directly)
     model/               the world
       arm.py             EraArm: kinematic chain, inverse kinematics, change of base, SCALE
-      station.py         Module: the cylinder, its fixtures, clearance
+      station.py         Module: the cylinder, its fixtures (on rings or scattered), clearance
       payload.py         Payload: the cargo boxes
     control/             control of the free gripper (course concepts)
       trajectory.py      Phase: references that move in time (quintic time scaling)
@@ -73,7 +135,7 @@ ERA-walker-sim/
   experiments/           (placeholder) comparisons of two strategies, E1-E9
   results/               output of the runs, one folder per experiment
   report/                report, slides and video
-  meshes/, blender/      3D parts of the arm and the module, and the Blender script that makes them
+  meshes/, blender/      3D parts of the arm, the module and the ISS, and the Blender scripts that make them
   WORKLOG.md             what was done on the code, why, and what is open
   TODO.md                list of the tasks of the project
 ```

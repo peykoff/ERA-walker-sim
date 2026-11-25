@@ -35,17 +35,21 @@ base = fixture
 
 ## The module
 
-- Cylinder along x, 13 m long, radius 2.1 m.
+- Cylinder 13 m long, radius 2.1 m: along x in its own frame, "top" = +z.
+- `Module.frame` places that frame in Swift: the axis points down (the Earth is below, as for
+  Nauka), so s = -6 is at the top. `local()` takes points back to the frame of the module.
 - A fixture is written `(s, angle)`: s meters along the axis, angle degrees around it
-  (0 = top). Its frame has z pointing out of the module.
-- 25 fixtures: rings at s = -6, -3, 0, 3, 6 m, angles -90, -45, 0, 45, 90 deg.
-- `clearance()`: signed distance, positive outside, negative inside.
+  (0 = top of the module frame). Its frame has z pointing out of the module.
+- 25 fixtures: rings at s = -6, -3, 0, 3, 6 m, angles -90, -45, 0, 45, 90 deg, or
+  `scattered_fixtures()`: 6 to 10 at random all around, at least 1.5 m apart.
+- `clearance()`: signed distance, positive outside, negative inside. `above()`: height of a
+  point above the side of the module.
 
 ## Scale
 
 Swift shows nothing at full size, so everything is drawn at 1:10 (`SCALE = 0.1`). Inside
-the code lengths are in Swift units; divide by `SCALE` for real meters. `Module.height`
-(0.6) is where the module is placed in the scene, already in Swift units.
+the code lengths are in Swift units; divide by `SCALE` for real meters. The center of the
+module is 12 units above the floor of Swift (`Module.frame`), so the floor is out of sight.
 
 ## Course concepts used here
 forward kinematics with elementary transforms, Jacobian (from the toolbox), numerical

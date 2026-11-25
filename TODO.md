@@ -64,6 +64,16 @@ and the handling of unsuitable postures during the walk.
   "vibe-coded" regions and go back to simple cylinders)
 - [ ] 34. Report: model, control, experiments, results
 - [ ] 35. Video or live demo in Swift, and presentation
+- [x] 35a. ISS 3D model around the module in Swift; fixtures scattered at random (`walk --scattered`)
+- [x] 35c. NASA IGOAL model of the ISS in place of the first one
+- [x] 35d. The ERA-like arm of the model, folded on the narrow part of Nauka, removed in blender/build_iss_igoal.py
+- [x] 35f. For Friday: the walk back on the plain cylinder (scattered fixtures too), with the ISS
+  drawn behind it, apart (Nauka is too detailed for now)
+- [ ] 35g. Put the module on the station in place of Nauka (the walk on Nauka itself, with its real
+  shape and fixtures only where the hull is bare, is being discussed)
+- [ ] 35b. Collisions of the arm with the rest of the ISS (only the module is checked): at least
+  the big parts near Nauka (solar panels, radiator, fairings, docked modules), as obstacles both
+  for the planner and for the controller
 - [ ] 36. iCorsi forum, if the professor asks for updates there
 
 

@@ -1,6 +1,6 @@
 """ERA walker: demo of the walking arm.
 
-    python main.py walk  [--start I] [--tip J] [--goal K] [--headless]
+    python main.py walk  [--start I] [--tip J] [--goal K] [--scattered [--seed N]] [--headless]
     python main.py cargo (--random | --manual MISSION.json)
 """
 
@@ -24,16 +24,47 @@ def read_args(parser):
 
 def walk(args):
     """Walk from fixture args.start to fixture args.goal, then show it in Swift."""
+    # the arm walks on the plain module (a cylinder 13 m long and 4.2 m wide); the ISS is drawn
+    # beside it, apart
     module = Module()
-    graph = Planner(module.fixtures(), module)
+    if args.scattered:
+        # fixtures at random all around the module, also how many.
+        # Without --seed a new one each time, printed to see the same case again
+        if args.seed is None:
+            args.seed = Random().randrange(1000)
+        fixtures = module.scattered_fixtures(seed=args.seed)
+        print(f'{len(fixtures)} fixtures (seed {args.seed})')
+    else:
+        # the rings of fixtures of the module
+        fixtures = module.fixtures()
+    # by default from the first fixture (one end of the module) to the last one (the other end)
+    if args.start is None:
+        args.start = 0
+    if args.goal is None:
+        args.goal = len(fixtures) - 1
+    graph = Planner(fixtures, module)
     if args.start not in graph.steps or args.goal not in graph.steps:
         return False
     path = graph.path(args.start, args.goal)
     if path is None:
+        print(f'no path from fixture {args.start} to fixture {args.goal}')
         return False
-    tip = args.tip if args.tip is not None else next(iter(path[1:] or graph.steps[args.start]), None)
-    mission = plan_mission(graph, State(args.start, ('socket', tip)), destination=args.goal)
+    # where the free gripper is latched at the start: the given one, or else the first that works,
+    # beginning with the next fixture on the path (never the goal, or there is nothing to walk)
+    if args.tip is not None:
+        tips = [args.tip]
+    else:
+        tips = []
+        for j in path[1:2] + list(graph.steps[args.start]):
+            if j not in tips and j != args.goal:
+                tips.append(j)
+    mission = None
+    for tip in tips:
+        mission = plan_mission(graph, State(args.start, ('socket', tip)), destination=args.goal)
+        if mission is not None:
+            break
     if mission is None:
+        print('no path that the arm can follow without touching the module')
         return False
     route, stats = mission
     print('path', [state.base for state in route.states])
@@ -75,9 +106,11 @@ def main():
     commands = parser.add_subparsers(dest='command', required=True)
 
     walk_parser = commands.add_parser('walk', help='walk between two fixtures', exit_on_error=False)
-    walk_parser.add_argument('--start', type=int, default=2, help='fixture of the base (index)')
+    walk_parser.add_argument('--start', type=int, help='fixture of the base (index)')
     walk_parser.add_argument('--tip', type=int, help='fixture of the free gripper at the start (index)')
-    walk_parser.add_argument('--goal', type=int, default=20, help='fixture to reach (index)')
+    walk_parser.add_argument('--goal', type=int, help='fixture to reach (index)')
+    walk_parser.add_argument('--scattered', action='store_true', help='fixtures at random all around the module')
+    walk_parser.add_argument('--seed', type=int, help='seed of the scattered fixtures (random if not given)')
     walk_parser.add_argument('--headless', action='store_true', help='plan and check only, no Swift')
 
     cargo_parser = commands.add_parser('cargo', help='move two or three cargo boxes', exit_on_error=False)

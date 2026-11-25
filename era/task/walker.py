@@ -77,7 +77,7 @@ class Walker:
 
     def surface_pose(self, pose):
         s, angle = self.module.place(pose)
-        height = np.hypot(pose.t[1], pose.t[2] - self.module.height) - self.module.radius
+        height = self.module.above(pose.t)
         return s, angle, max(0.0, float(height))
 
     def reach(self, goal):
