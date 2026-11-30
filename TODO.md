@@ -40,15 +40,13 @@ and the handling of unsuitable postures during the walk.
 
 ## E. Experiments (table of the final idea)
 
-- [ ] 21. Gain: error and stability for different gains and time steps
-- [ ] 22. Feedforward: error at the latch with and without it
-- [ ] 23. Singularities: pseudo-inverse vs damped pseudo-inverse, stretching the arm
-- [ ] 24. Noise on the joints: open loop vs closed loop
-- [ ] 25. Many steps: does the latching error grow while the arm walks?
-- [ ] 26. Reach: which fixtures can be reached from one base
-- [ ] 27. Transfer: joint space vs straight line
-- [ ] 28. Whole task: number of steps, time and final error for payloads at different distances
-- [ ] 29. Plots with matplotlib and saved data of every run
+- [x] 21. Gain: error and stability for different gains and time steps
+- [x] 22. Feedforward: error at the latch with and without it
+- [x] 23. Singularities: pseudo-inverse vs damped pseudo-inverse, stretching the arm
+- [x] 24. Noise on the joints: open loop vs closed loop
+- [x] 29. Plots with matplotlib, and the table of every experiment, in `results/<name>/`
+- 25-28 (latch drift over many steps, reach, transfer, whole task) left out: only the four
+  experiments closest to the course are kept
 
 ## F. Code
 

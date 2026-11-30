@@ -53,6 +53,16 @@ python main.py cargo --manual mission.json     # cargo positions and goals from 
 One of the two options is required. Both print the route and save the maps of the walker and
 of the cargo to `results/routing.png`; `cargo` does not open Swift.
 
+### Experiments
+
+```bash
+python -m experiments                     # the four of them, about 40 s, without Swift
+python -m experiments gain noise          # some of them: gain, feedforward, damping, noise
+```
+
+Each prints a table (simulation vs prediction of the theory) and saves it with its figure in
+`results/<name>/`. See `experiments/README.md`.
+
 ### The ISS model (only to rebuild `meshes/iss.glb`)
 
 ```bash
@@ -129,10 +139,10 @@ ERA-walker-sim/
     viz/                 visual output
       scene.py           Scene: the Swift window
       plots.py           maps of the route and of the cargo (matplotlib)
-    sim/                 (placeholder) simulation without Swift, for the experiments
-      env.py             (placeholder) environment: q = q + qd * dt
-      log.py             (placeholder) time series of a run
-  experiments/           (placeholder) comparisons of two strategies, E1-E9
+    sim/                 simulation without Swift, for the experiments
+      env.py             Env: q = q + qd * dt (+ noise on the joints), same interface as Swift
+      log.py             LoggedController: the controller, plus a log of every step
+  experiments/           four comparisons of two strategies (gain, feedforward, damping, noise)
   results/               output of the runs, one folder per experiment
   report/                report, slides and video
   meshes/, blender/      3D parts of the arm, the module and the ISS, and the Blender scripts that make them
@@ -157,7 +167,7 @@ control/ -------- trajectory (moving reference) -> controller (q_dot = J^+ (x_do
    v
 model/ ---------- arm (kinematics), station (module, clearance), payload
 
-viz/ draws it (Swift, matplotlib)    sim/ will run it without Swift (experiments)
+viz/ draws it (Swift, matplotlib)    sim/ runs it without Swift (experiments)
 ```
 
 In the terms of the course (Sense-Think-Act): `control/` is the "Think" part, it turns the
