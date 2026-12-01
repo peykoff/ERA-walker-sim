@@ -133,19 +133,3 @@ class Walker:
         else:
             return False
         return True
-
-    def step(self, from_fixture, to_fixture):
-        return self.reach(grasp(to_fixture))
-
-    def walk(self, route):
-        base_index, free_index = 0, 1
-        while True:
-            target = free_index + 1
-            if target == base_index:
-                target += 1
-            if target >= len(route):
-                return True
-            if not self.step(route[free_index], route[target]):
-                return False
-            self.arm.swap_base(route[target])
-            free_index, base_index = base_index, target
