@@ -4,7 +4,7 @@ Only drawing: the control and the planning do not depend on it.
 
 | File | Content |
 |---|---|
-| `scene.py` | `Scene`: the Swift window, lights, camera, the module, fixtures (goal in green), cargo pads |
+| `scene.py` | `Scene`: the Swift window, lights, camera, the module on the ISS in the place of Nauka, fixtures (goal in green), cargo pads |
 | `plots.py` | `save_map()`: map of the module (position along it, angle around it) with the walking graph, the planned steps and the cargo transfers |
 
 ## 3D parts

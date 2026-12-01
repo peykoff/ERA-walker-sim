@@ -84,15 +84,16 @@ r = 0..4 the ring at s = -6, -3, 0, 3, 6 m (s = -6 at the top) and k = 0..4 the 
 random all around it, at least 1.5 m apart: the first one (the start) in the first 1.5 m, the last
 one (the goal) in the last 1.5 m.
 
-The International Space Station (`meshes/iss.glb`, from the NASA model "International Space
-Station (ISS) (D) (IGOAL)", made lighter by `blender/build_iss_igoal.py`, which also takes away
-the ERA arm folded on Nauka in the model) is drawn behind the module, apart from it and turned the
-same way: its Nauka is parallel to the module, 30 m away, out of reach of the arm, and its truss
-lies across. The module floats high above the floor of Swift (12 units, 120 m at 1:10), so the
-floor is out of sight.
+The module is on the International Space Station in the place of Nauka (`meshes/iss.glb`, from
+the NASA model "International Space Station (ISS) (D) (IGOAL)", made lighter by
+`blender/build_iss_igoal.py`, which also takes away Nauka and what was mounted on it): from the
+nadir port of Zvezda at the top to Prichal at the bottom, with the rest of the station behind it
+and the truss across. The module floats high above the floor of Swift (12 units, 120 m at 1:10),
+so the floor is out of sight.
 
-The next step is to put the module on the station in place of Nauka, with the arm avoiding the
-rest of the station.
+The station is only drawn: the planner and the controller check only the module, so the arm can
+pass through the rest of the station, above all near the top (the ring at s = -6 m is 0.5 m from
+Zvezda). Avoiding it is the next step (item 35b of TODO.md).
 
 ### Manual cargo missions
 

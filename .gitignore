@@ -12,6 +12,7 @@ venv/
 .vscode/
 .idea/
 .claude/
+.ua/
 *.swp
 
 # Blender: backups, working files and preview renders (the meshes are rebuilt by the scripts)
