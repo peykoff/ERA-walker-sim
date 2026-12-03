@@ -1,15 +1,11 @@
 import numpy as np
 import spatialgeometry as sg
-import spatialmath as sm
 import swift
 
 from era.model.arm import MESH_DIR, SCALE, mesh
 from era.model.payload import COLORS
 from era.model.station import FIXTURE_SIZE
 
-# How far the ISS is drawn from the axis of the module, beside it [m]: the arm reaches about 13 m
-# from the axis and the station comes 13 m out from Nauka, so the arm never gets to it
-STATION_GAP = 30.0
 ORANGE = (0.92, 0.41, 0.20, 1.0)
 GREEN = (0.20, 0.75, 0.35, 1.0)
 
@@ -43,10 +39,10 @@ class Scene:
         # region 3D meshes (vibe-coded with AI, outside the course)
         self.env.add(mesh("module", module.frame))
         # The International Space Station (meshes/iss.glb, made by blender/build_iss_igoal.py from
-        # a NASA model), behind the module: its Nauka parallel to the module, STATION_GAP away,
-        # so it is turned as the module, with the Earth below and the truss lying across
+        # a NASA model) without Nauka, already in the frame of the module: the module is in the
+        # place of Nauka, from the nadir port of Zvezda (top) to Prichal (bottom, to the Earth)
         if (MESH_DIR / "iss.glb").exists():
-            self.env.add(mesh("iss", module.frame * sm.SE3(0, -STATION_GAP * SCALE, 0)))
+            self.env.add(mesh("iss", module.frame))
         # endregion
 
         for i in range(len(fixtures)):

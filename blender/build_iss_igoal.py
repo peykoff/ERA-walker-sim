@@ -1,7 +1,7 @@
 """
 Converts the 3D model of the International Space Station made by NASA IGOAL
 ("International Space Station (ISS) (D) (IGOAL).glb", NASA 3D Resources) into
-../meshes/iss.glb, the station that the Swift scene draws beside the module.
+../meshes/iss.glb, the station that the Swift scene draws around the module.
 Vibe-coded with AI, outside the course: the station is only drawn, the control does not use it.
 
 Run it with Blender, not with the Python of the project:
@@ -14,12 +14,15 @@ What it does:
 1. Imports the model. It is in meters and it has Nauka, the module of ERA (material "MLM").
 2. Makes it lighter for Swift: fewer triangles on the parts far from Nauka (the truss above
    all), textures at most 1024 pixels, and no Draco compression (Swift cannot read it).
-3. Moves it into a frame like the one of our module (era/model/station.py), centered on the
-   main body of Nauka (10 m long, 2.9 to 4.1 m wide): its axis along x, its center at the
-   origin, Zvezda on the -x side and the Earth on the +x side. The rest of the station is
-   behind it (-y) and the truss stands up (z). The scene draws it behind our module, apart.
-4. Removes the arm of the model, an ERA folded on the narrow part of Nauka: in the simulation
-   our arm is the ERA. The base points it holds on to stay.
+3. Moves it into the frame of our module (era/model/station.py), centered on the main body of
+   Nauka (10 m long, 2.9 to 4.1 m wide): its axis along x, its center at the origin, Zvezda on
+   the -x side and the Earth on the +x side. The rest of the station is behind it (-y) and the
+   truss stands up (z).
+4. Removes Nauka, to put our module in its place: our cylinder (13 m long, 4.2 m wide) goes
+   from the nadir port of Zvezda to Prichal, as the whole Nauka with its ports. Removed: all of
+   "MLM" (hull, solar panels, radiators and the ERA of the model, folded on it) and the parts of
+   other materials mounted on its hull (the airlock and the radiator moved there from Rassvet,
+   handrails, antennas), which would float around or inside our module.
 """
 
 import os
@@ -39,12 +42,11 @@ NAUKA_AXIS = Vector((-23.699, 0.002))       # x, y of its axis
 NAUKA_TOP = -6.259                           # z of its end on the side of Zvezda
 NAUKA_BOTTOM = -16.312                       # z of its end on the side of the Earth (Prichal)
 
-# ---- the arm of the model, in the module frame [m]: folded in a V on the -y side of the narrow
-# part of Nauka (radius 1.44 m), its elbow 6 m from the axis. Its parts are the ones of "MLM"
-# all inside this box and all at least ARM_FROM_AXIS from the axis (0.33 m above the hull):
-# the base points and the handrails under it are lower, so they stay.
-ARM_BOX = (Vector((1.3, -6.3, -2.45)), Vector((2.2, -0.9, 2.45)))
-ARM_FROM_AXIS = 1.77
+# ---- what is removed with Nauka, in the module frame [m]: the parts of the other materials all
+# inside this region (between the ends of Nauka, near its axis). Zvezda (x < -5.6, its nadir
+# port at -6.5) and Prichal (x > 6.9) go past it, so they stay.
+NAUKA_REGION_X = (-5.6, 6.7)
+NAUKA_REGION_RADIUS = 7.0
 
 # Axes of the model written in the module frame (module = MODULE_AXES @ model): the model z
 # (to Zvezda) becomes -x, the model x (the rest of the station) becomes -y, the model y
@@ -53,7 +55,7 @@ MODULE_AXES = Matrix(((0, 0, -1), (-1, 0, 0), (0, 1, 0)))
 
 # ---- lighter model
 # Parts near Nauka keep all their triangles, the truss and the logistics carriers keep few
-KEEP = ("MLM", "Zvezda.SM", "Russian Docking Module", "Node.MRM1", "Node.MRM2", "Zarya")
+KEEP = ("Zvezda.SM", "Russian Docking Module", "Node.MRM1", "Node.MRM2", "Zarya")
 FEW = {"Truss": 0.08, "ELC_Base": 0.08}
 OTHERS = 0.25
 MAX_TEXTURE = 1024
@@ -143,13 +145,27 @@ def move_to_module_frame():
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
 
-def remove_model_arm():
-    """Delete the parts of the arm folded on Nauka (see ARM_BOX). Returns how many triangles."""
-    nauka = None
+def remove_nauka():
+    """Delete Nauka (all of "MLM") and the parts mounted on it (see NAUKA_REGION_X).
+
+    Works on the vertices in the module frame (after move_to_module_frame), before the lighter
+    mesh is applied. Returns how many faces of other materials it deleted.
+    """
+    meshes = []
     for obj in bpy.context.scene.objects:
-        if obj.type == "MESH" and material_of(obj) == "MLM":
-            nauka = obj
-    mesh = nauka.data
+        if obj.type == "MESH":
+            meshes.append(obj)
+    removed = 0
+    for obj in meshes:
+        if material_of(obj) == "MLM":
+            bpy.data.objects.remove(obj)
+        else:
+            removed = removed + remove_parts_on_nauka(obj.data)
+    return removed
+
+
+def remove_parts_on_nauka(mesh):
+    """Delete the parts of a mesh all inside the region of Nauka. Returns how many faces."""
     co = np.empty(len(mesh.vertices) * 3)
     mesh.vertices.foreach_get("co", co)
     co = co.reshape(-1, 3)
@@ -174,19 +190,19 @@ def remove_model_arm():
     position = np.zeros((len(unique), 3))
     position[point] = co
     parts = len(unique)
-    low = np.full((parts, 3), np.inf)
-    high = np.full((parts, 3), -np.inf)
-    nearest = np.full(parts, np.inf)
-    np.minimum.at(low, label, position)
-    np.maximum.at(high, label, position)
-    np.minimum.at(nearest, label, np.hypot(position[:, 1], position[:, 2]))
-    box_low = np.array(ARM_BOX[0])
-    box_high = np.array(ARM_BOX[1])
-    arm = np.all(low >= box_low, axis=1) & np.all(high <= box_high, axis=1) & (nearest >= ARM_FROM_AXIS)
+    low = np.full(parts, np.inf)        # smallest x of each part
+    high = np.full(parts, -np.inf)      # largest x
+    farthest = np.zeros(parts)          # largest distance from the axis
+    np.minimum.at(low, label, position[:, 0])
+    np.maximum.at(high, label, position[:, 0])
+    np.maximum.at(farthest, label, np.hypot(position[:, 1], position[:, 2]))
+    on_nauka = (low > NAUKA_REGION_X[0]) & (high < NAUKA_REGION_X[1]) & (farthest < NAUKA_REGION_RADIUS)
     polygons = set()
     triangle_part = label[triangles[:, 0]]
-    for t in np.nonzero(arm[triangle_part])[0]:
+    for t in np.nonzero(on_nauka[triangle_part])[0]:
         polygons.add(mesh.loop_triangles[int(t)].polygon_index)
+    if not polygons:
+        return 0
     bm = bmesh.new()
     bm.from_mesh(mesh)
     bm.faces.ensure_lookup_table()
@@ -257,7 +273,7 @@ def main():
     white = keep_used_attributes()
     print("vertex colors all white:", white)
     move_to_module_frame()
-    print("arm of the model removed:", remove_model_arm(), "faces")
+    print("Nauka removed, and faces mounted on it:", remove_nauka())
     print("triangles", count_triangles())
 
     colors = "MATERIAL"
@@ -272,4 +288,5 @@ def main():
         render_previews(preview)
 
 
-main()
+if __name__ == "__main__":
+    main()

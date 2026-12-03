@@ -53,6 +53,16 @@ python main.py cargo --manual mission.json     # cargo positions and goals from 
 One of the two options is required. Both print the route and save the maps of the walker and
 of the cargo to `results/routing.png`; `cargo` does not open Swift.
 
+### Experiments
+
+```bash
+python -m experiments                     # the four of them, about 40 s, without Swift
+python -m experiments gain noise          # some of them: gain, feedforward, damping, noise
+```
+
+Each prints a table (simulation vs prediction of the theory) and saves it with its figure in
+`results/<name>/`. See `experiments/README.md`.
+
 ### The ISS model (only to rebuild `meshes/iss.glb`)
 
 ```bash
@@ -74,15 +84,16 @@ r = 0..4 the ring at s = -6, -3, 0, 3, 6 m (s = -6 at the top) and k = 0..4 the 
 random all around it, at least 1.5 m apart: the first one (the start) in the first 1.5 m, the last
 one (the goal) in the last 1.5 m.
 
-The International Space Station (`meshes/iss.glb`, from the NASA model "International Space
-Station (ISS) (D) (IGOAL)", made lighter by `blender/build_iss_igoal.py`, which also takes away
-the ERA arm folded on Nauka in the model) is drawn behind the module, apart from it and turned the
-same way: its Nauka is parallel to the module, 30 m away, out of reach of the arm, and its truss
-lies across. The module floats high above the floor of Swift (12 units, 120 m at 1:10), so the
-floor is out of sight.
+The module is on the International Space Station in the place of Nauka (`meshes/iss.glb`, from
+the NASA model "International Space Station (ISS) (D) (IGOAL)", made lighter by
+`blender/build_iss_igoal.py`, which also takes away Nauka and what was mounted on it): from the
+nadir port of Zvezda at the top to Prichal at the bottom, with the rest of the station behind it
+and the truss across. The module floats high above the floor of Swift (12 units, 120 m at 1:10),
+so the floor is out of sight.
 
-The next step is to put the module on the station in place of Nauka, with the arm avoiding the
-rest of the station.
+The station is only drawn: the planner and the controller check only the module, so the arm can
+pass through the rest of the station, above all near the top (the ring at s = -6 m is 0.5 m from
+Zvezda). Avoiding it is the next step (item 35b of TODO.md).
 
 ### Manual cargo missions
 
@@ -129,10 +140,10 @@ ERA-walker-sim/
     viz/                 visual output
       scene.py           Scene: the Swift window
       plots.py           maps of the route and of the cargo (matplotlib)
-    sim/                 (placeholder) simulation without Swift, for the experiments
-      env.py             (placeholder) environment: q = q + qd * dt
-      log.py             (placeholder) time series of a run
-  experiments/           (placeholder) comparisons of two strategies, E1-E9
+    sim/                 simulation without Swift, for the experiments
+      env.py             Env: q = q + qd * dt (+ noise on the joints), same interface as Swift
+      log.py             LoggedController: the controller, plus a log of every step
+  experiments/           four comparisons of two strategies (gain, feedforward, damping, noise)
   results/               output of the runs, one folder per experiment
   report/                report, slides and video
   meshes/, blender/      3D parts of the arm, the module and the ISS, and the Blender scripts that make them
@@ -157,7 +168,7 @@ control/ -------- trajectory (moving reference) -> controller (q_dot = J^+ (x_do
    v
 model/ ---------- arm (kinematics), station (module, clearance), payload
 
-viz/ draws it (Swift, matplotlib)    sim/ will run it without Swift (experiments)
+viz/ draws it (Swift, matplotlib)    sim/ runs it without Swift (experiments)
 ```
 
 In the terms of the course (Sense-Think-Act): `control/` is the "Think" part, it turns the

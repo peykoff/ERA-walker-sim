@@ -24,8 +24,8 @@ def read_args(parser):
 
 def walk(args):
     """Walk from fixture args.start to fixture args.goal, then show it in Swift."""
-    # the arm walks on the plain module (a cylinder 13 m long and 4.2 m wide); the ISS is drawn
-    # beside it, apart
+    # the arm walks on the plain module (a cylinder 13 m long and 4.2 m wide), drawn on the ISS
+    # in the place of Nauka
     module = Module()
     if args.scattered:
         # fixtures at random all around the module, also how many.

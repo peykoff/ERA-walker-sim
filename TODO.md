@@ -40,15 +40,13 @@ and the handling of unsuitable postures during the walk.
 
 ## E. Experiments (table of the final idea)
 
-- [ ] 21. Gain: error and stability for different gains and time steps
-- [ ] 22. Feedforward: error at the latch with and without it
-- [ ] 23. Singularities: pseudo-inverse vs damped pseudo-inverse, stretching the arm
-- [ ] 24. Noise on the joints: open loop vs closed loop
-- [ ] 25. Many steps: does the latching error grow while the arm walks?
-- [ ] 26. Reach: which fixtures can be reached from one base
-- [ ] 27. Transfer: joint space vs straight line
-- [ ] 28. Whole task: number of steps, time and final error for payloads at different distances
-- [ ] 29. Plots with matplotlib and saved data of every run
+- [x] 21. Gain: error and stability for different gains and time steps
+- [x] 22. Feedforward: error at the latch with and without it
+- [x] 23. Singularities: pseudo-inverse vs damped pseudo-inverse, stretching the arm
+- [x] 24. Noise on the joints: open loop vs closed loop
+- [x] 29. Plots with matplotlib, and the table of every experiment, in `results/<name>/`
+- 25-28 (latch drift over many steps, reach, transfer, whole task) left out: only the four
+  experiments closest to the course are kept
 
 ## F. Code
 
@@ -69,8 +67,8 @@ and the handling of unsuitable postures during the walk.
 - [x] 35d. The ERA-like arm of the model, folded on the narrow part of Nauka, removed in blender/build_iss_igoal.py
 - [x] 35f. For Friday: the walk back on the plain cylinder (scattered fixtures too), with the ISS
   drawn behind it, apart (Nauka is too detailed for now)
-- [ ] 35g. Put the module on the station in place of Nauka (the walk on Nauka itself, with its real
-  shape and fixtures only where the hull is bare, is being discussed)
+- [x] 35g. Put the module on the station in place of Nauka: blender/build_iss_igoal.py removes
+  Nauka and what was mounted on it, the scene draws the station in the frame of the module
 - [ ] 35b. Collisions of the arm with the rest of the ISS (only the module is checked): at least
   the big parts near Nauka (solar panels, radiator, fairings, docked modules), as obstacles both
   for the planner and for the controller
