@@ -74,6 +74,15 @@ class Module:
         outside = np.hypot(np.maximum(dx, 0), np.maximum(dr, 0))
         return float((outside + np.minimum(np.maximum(dx, dr), 0)).min())
 
+    def obstacle_clearance(self, points):
+        return np.inf
+
+    def arm_clearance(self, arm, q):
+        return self.clearance(arm.body_points(q))
+
+    def posture_seeds(self, arm):
+        return arm.qr, -arm.qr
+
     def fixtures(self):
         """Fixtures on the upper half of the module: 5 rings 3 m apart, at -90, -45, 0, 45, 90 deg."""
         fixtures = []

@@ -5,6 +5,8 @@ from contextlib import suppress
 import json
 from math import inf
 
+from era.model.arm import SCALE
+from era.model.nauka import Nauka, PADS as NAUKA_PADS
 from era.task.mission import plan_mission
 from era.task.planner import Planner, State
 from era.model.station import Module
@@ -17,13 +19,15 @@ def coordinates(s, angle):
     return round(s, 6), round((angle + 180) % 360 - 180, 6)
 
 
-def make_graph(layout):
-    module = Module()
-    points = (*layout.get('pads', PADS), *(p for pair in layout.get('cargo', ()) for p in pair))
+def make_graph(layout, module=None):
+    module = Module() if module is None else module
+    pads = NAUKA_PADS if isinstance(module, Nauka) else PADS
+    points = (*layout.get('pads', pads), *(p for pair in layout.get('cargo', ()) for p in pair))
     pads = dict.fromkeys(coordinates(*p) for p in points)
     sockets = layout.get('sockets')
     fixtures = module.fixtures() if sockets is None else [module.fixture(*coordinates(*p)) for p in sockets]
-    return Planner(fixtures, module, pads=[module.fixture(*p) for p in pads])
+    cargo_pad = module.cargo_pad if isinstance(module, Nauka) else module.fixture
+    return Planner(fixtures, module, pads=[cargo_pad(*p) for p in pads])
 
 
 def manual_setup(graph, layout):
@@ -34,7 +38,8 @@ def manual_setup(graph, layout):
         key = coordinates(*p)
         return points.index(key) if key in points else -1
 
-    base, tip = (index(sockets, p) for p in layout.get('start', START))
+    default_start = sockets[:2] if isinstance(graph.module, Nauka) and len(sockets) >= 2 else START
+    base, tip = (index(sockets, p) for p in layout.get('start', default_start))
     starts, goals = zip(*layout['cargo'])
     start = State(base, ('socket', tip), tuple(index(pads, p) for p in starts))
     return start, tuple(index(pads, p) for p in goals)
@@ -74,19 +79,21 @@ def route_text(graph, route):
     return ' '.join(tokens)
 
 
-def read_layout(path):
+def read_layout(path, module=None):
     layout = None
     with suppress(OSError, UnicodeError, json.JSONDecodeError):
         layout = json.loads(path.read_text(encoding='utf-8'))
     if not isinstance(layout, dict):
         return None
-    start, cargo = layout.get('start', START), layout.get('cargo')
+    module = Module() if module is None else module
+    limit = module.half_length / SCALE
+    start, cargo = layout.get('start', ()), layout.get('cargo')
     if not isinstance(cargo, list) or len(cargo) not in (2, 3):
         return None
     groups = (start, layout.get('sockets', ()), layout.get('pads', ()), *cargo)
     if any(not isinstance(group, (list, tuple)) for group in groups):
         return None
-    if len(start) != 2 or any(len(pair) != 2 for pair in cargo):
+    if ('start' in layout and len(start) != 2) or any(len(pair) != 2 for pair in cargo):
         return None
     for group in groups:
         for p in group:
@@ -95,7 +102,6 @@ def read_layout(path):
             s, angle = p
             if type(s) not in (int, float) or type(angle) not in (int, float):
                 return None
-            # REVIEW(cleanup): 6.5 is Module.half_length in real meters, use it instead
-            if not (-6.5 <= s <= 6.5 and -inf < angle < inf):
+            if not (-limit <= s <= limit and -inf < angle < inf):
                 return None
     return layout

@@ -183,3 +183,8 @@ Experiments 21-27 of `TODO.md` are the same 7 experiments of v1; only 28 (whole 
 4. Implement the experiments in `experiments/` (placeholders E1-E9 exist), porting E1-E7 from v1.
 5. Section C of `TODO.md`: joint limits, monitor, recovery.
 6. Report (from the one of v1), video, slides.
+
+## 2026-12-03: Nauka obstacle port
+
+- Ported the four-socket Nauka layout and four obstacle boxes to the current first-version.
+- The Nauka mode uses the full mesh from the previous demo. Verified both walk modes and cargo delivery.

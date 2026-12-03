@@ -67,9 +67,9 @@ class Planner:
         b = goal.t - wrist * goal.R[:, 2]
         if np.linalg.norm(a - b) > 9.6 * SCALE + 1e-9:
             return False
-        for seed in (self.arm.qr, -self.arm.qr):
+        for seed in self.module.posture_seeds(self.arm):
             q = self.arm.posture(goal, seed)
-            if q is not None and self.module.clearance(self.arm.body_points(q)) > 0:
+            if q is not None and self.module.arm_clearance(self.arm, q) > 0:
                 return True
         return False
 

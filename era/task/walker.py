@@ -25,7 +25,7 @@ class Walker:
     def stand_on(self, base_fixture, free_fixture):
         self.arm.base = base_fixture
         self.set_obstacles()
-        for seed in (self.arm.qr, -self.arm.qr):
+        for seed in self.module.posture_seeds(self.arm):
             q = self.arm.posture(grasp(free_fixture), seed)
             if q is not None and self.clearance(q) >= -self.latch_threshold:
                 self.arm.q = q
@@ -44,8 +44,9 @@ class Walker:
         return grasp(self.arm.fkine(q)) * sm.SE3.Tz(-HEIGHT)
 
     def clearance(self, q):
-        points = self.arm.body_points(q)
-        gap = min(self.module.clearance(points), self.box_gap(points))
+        gap = self.module.arm_clearance(self.arm, q)
+        if self.obstacles:
+            gap = min(gap, self.box_gap(self.arm.body_points(q)))
         if self.held is not None:
             box = self.cargo[self.held]
             carried = box.points(self.carried_pose(q))
@@ -62,7 +63,7 @@ class Walker:
     def transfer_posture(self, goal, above):
         q0 = self.arm.q.copy()
         candidates = []
-        for seed in (q0, self.arm.qr, -self.arm.qr):
+        for seed in (q0, *self.module.posture_seeds(self.arm)):
             q_on = self.arm.posture(goal, seed)
             q = self.arm.posture(above, seed if q_on is None else q_on)
             if q is None:

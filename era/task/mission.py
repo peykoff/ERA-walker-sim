@@ -33,7 +33,8 @@ def make_walker(env, graph, start):
     walker.cargo = [Payload(graph.pads[p]) for p in start.cargo]
     for i, box in enumerate(walker.cargo):
         walker.set_obstacles(i)
-        if walker.box_gap(box.points()) < -walker.latch_threshold:
+        points = box.points()
+        if min(walker.box_gap(points), graph.module.obstacle_clearance(points)) < -walker.latch_threshold:
             return None
     if walker.stand_on(graph.fixtures[start.base], graph.fixtures[start.tip[1]]):
         return walker

@@ -1,7 +1,7 @@
 """ERA walker: demo of the walking arm.
 
-    python main.py walk  [--start I] [--tip J] [--goal K] [--scattered [--seed N]] [--headless]
-    python main.py cargo (--random | --manual MISSION.json)
+    python main.py walk  [--start I] [--tip J] [--goal K] [--nauka | --scattered [--seed N]] [--headless]
+    python main.py cargo (--random | --manual MISSION.json) [--nauka]
 """
 
 import argparse
@@ -9,6 +9,7 @@ from contextlib import suppress
 from pathlib import Path
 from random import Random
 
+from era.model.nauka import Nauka
 from era.task.mission import plan_mission, play_mission
 from era.task.planner import Planner, State
 from era.task.scenario import make_graph, manual_setup, random_mission, read_layout, route_text
@@ -26,7 +27,7 @@ def walk(args):
     """Walk from fixture args.start to fixture args.goal, then show it in Swift."""
     # the arm walks on the plain module (a cylinder 13 m long and 4.2 m wide), drawn on the ISS
     # in the place of Nauka
-    module = Module()
+    module = Nauka() if args.nauka else Module()
     if args.scattered:
         # fixtures at random all around the module, also how many.
         # Without --seed a new one each time, printed to see the same case again
@@ -78,11 +79,12 @@ def walk(args):
 
 def cargo(args):
     """Move two or three cargo boxes to their goals, save the map in results/routing.png."""
-    layout = {} if args.random else read_layout(args.manual)
+    module = Nauka() if args.nauka else Module()
+    layout = {} if args.random else read_layout(args.manual, module)
     if layout is None:
         return False
 
-    graph = make_graph(layout)
+    graph = make_graph(layout, module)
     if args.random:
         planned = random_mission(graph, Random())
     else:
@@ -97,7 +99,8 @@ def cargo(args):
     print(f'Delivered {len(goals)}/{len(goals)} | {len(route.actions)} actions | {stats.time:.1f} s')
     from era.viz.plots import save_map
 
-    save_map(graph, route, goals, 0, Path('results/routing.png'))
+    name = 'nauka-routing.png' if args.nauka else 'routing.png'
+    save_map(graph, route, goals, 0, Path('results') / name)
     return True
 
 
@@ -109,7 +112,9 @@ def main():
     walk_parser.add_argument('--start', type=int, help='fixture of the base (index)')
     walk_parser.add_argument('--tip', type=int, help='fixture of the free gripper at the start (index)')
     walk_parser.add_argument('--goal', type=int, help='fixture to reach (index)')
-    walk_parser.add_argument('--scattered', action='store_true', help='fixtures at random all around the module')
+    walk_layouts = walk_parser.add_mutually_exclusive_group()
+    walk_layouts.add_argument('--scattered', action='store_true', help='fixtures at random all around the module')
+    walk_layouts.add_argument('--nauka', action='store_true', help='use the four fixture estimates on Nauka')
     walk_parser.add_argument('--seed', type=int, help='seed of the scattered fixtures (random if not given)')
     walk_parser.add_argument('--headless', action='store_true', help='plan and check only, no Swift')
 
@@ -117,6 +122,7 @@ def main():
     modes = cargo_parser.add_mutually_exclusive_group(required=True)
     modes.add_argument('--random', action='store_true', help='route two or three random cargo boxes')
     modes.add_argument('--manual', type=Path, metavar='MISSION.json', help='load cargo positions and goals')
+    cargo_parser.add_argument('--nauka', action='store_true', help='use the Nauka layout')
 
     args = read_args(parser)
     if args is None:

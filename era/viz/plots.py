@@ -4,6 +4,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
 
+from era.model.arm import SCALE
 from era.model.payload import COLORS
 
 
@@ -74,9 +75,10 @@ def save_map(graph, route, goals, at, path):
     cargo_map(cargo, route, goals, at, pads)
     fig.suptitle(f'Module map · after {at} of {len(route.actions)} actions', x=0.06, ha='left')
     walk.set_ylabel('Around the module [deg]')
+    limit = graph.module.half_length / SCALE + 0.3
     for ax in (walk, cargo):
         ax.set_xlabel('Along the module [m]')
-        ax.set_xlim(-6.8, 6.8)
+        ax.set_xlim(-limit, limit)
         ax.set_ylim(-180, 180)
         ax.set_yticks(np.arange(-180, 181, 45))
         ax.grid(alpha=0.25)

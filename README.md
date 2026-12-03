@@ -53,6 +53,17 @@ python main.py cargo --manual mission.json     # cargo positions and goals from 
 One of the two options is required. Both print the route and save the maps of the walker and
 of the cargo to `results/routing.png`; `cargo` does not open Swift.
 
+### Nauka layout
+
+```bash
+python main.py walk --nauka --headless
+python main.py cargo --nauka --random
+```
+
+`--nauka` uses the four fixture estimates and the full Nauka mesh in `meshes/iss_nauka.glb`.
+The planner checks four obstacle boxes for the two solar wings, the airlock and the radiator.
+Nauka cargo maps are saved to `results/nauka-routing.png`.
+
 ### Experiments
 
 ```bash
