@@ -1,0 +1,11 @@
+per il readme includere immagini reali del braccio era 
+poi nel codice includere una semplice rapr del braccio nei commmenti della creazione e nella cartella modellli quando faremmo i readme
+
+
+implementare delle funzioni di rest e visulaizzazione del robot
+
+usare questo per far si che il robot punti in basso (opzionale da vedere come è implementato)
+    T_goal = sm.SE3(0.5, 0.2, 0.4) * sm.SE3.Rx(np.pi)
+
+
+se si riesce includere vis sul errore tipo grafico in 3d
