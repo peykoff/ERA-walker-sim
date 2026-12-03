@@ -188,3 +188,9 @@ Experiments 21-27 of `TODO.md` are the same 7 experiments of v1; only 28 (whole 
 
 - Ported the four-socket Nauka layout and four obstacle boxes to the current first-version.
 - The Nauka mode uses the full mesh from the previous demo. Verified both walk modes and cargo delivery.
+
+## 2026-12-03: Phase monitoring and module clearance
+
+- Checked link volumes against the module hull and tracked minimum clearance and manipulability.
+- The monitor tracks configured joint margins and tracking error by phase.
+- Checked both walking layouts and cargo delivery in headless simulation.

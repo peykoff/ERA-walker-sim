@@ -23,12 +23,13 @@ and the handling of unsuitable postures during the walk.
 
 ## C. Unsuitable postures
 
-- [ ] 11. Monitor at every control step: manipulability, margin from the joint limits, distance
-  from the module, progress of the error
+- [x] 11. Monitor at every control step: manipulability, margin when joint limits are configured,
+  distance from the module and error progress per phase
 - [ ] 12. Joint limits in the model (`qlim`)
 - [ ] 13. Null space towards a preferred posture (use of the redundancy)
 - [ ] 14. Reactions and recovery: higher waypoint, recovery in the null space, safe stop
-- [ ] 15. Check that the arm never touches the module (success criterion of the idea)
+- [x] 15. Check arm volumes against the module hull at each control step, allowing gripper contact
+  at the mating faces
 
 ## D. Manipulation: the whole task
 

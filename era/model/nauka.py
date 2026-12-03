@@ -27,6 +27,8 @@ BOX_ANGLES = (0, 0, 0, -35)
 class Nauka(Module):
     def __init__(self):
         super().__init__(radius=2.05, length=10.053)
+        self.hull_axis = np.array(AXIS) * SCALE
+        self.hull_radii = np.array(RADII) * SCALE
         self.boxes = np.array(NAUKA_BOXES) * SCALE
         self.box_rotations = np.array([sm.SO3.Rx(angle, unit='deg').R for angle in BOX_ANGLES])
 
@@ -73,9 +75,8 @@ class Nauka(Module):
     def clearance(self, points):
         return min(self.hull_clearance(points), self.obstacle_clearance(points))
 
-    def arm_clearance(self, arm, q):
-        return min(self.hull_clearance(arm.body_points(q)),
-                   self.obstacle_clearance(arm.body_points(q, trim=0)))
+    def arm_obstacle_clearance(self, arm, q):
+        return self.obstacle_clearance(arm.body_points(q, trim=0))
 
     def posture_seeds(self, arm):
         yield from super().posture_seeds(arm)

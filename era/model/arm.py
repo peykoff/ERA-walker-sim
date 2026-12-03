@@ -7,6 +7,22 @@ import spatialmath as sm
 from roboticstoolbox import ET
 
 SCALE = 0.1 # swift scale
+LINK_BOUNDS = {
+    'gripper': (
+        ((-.51, -.34, .03), (.26, .34, .17)),
+        ((-.57, -.34, .17), (.28, .34, .61)),
+    ),
+    'wrist_roll': (((-.19, -.19, .30), (.19, .19, .65)),),
+    'wrist_yaw': (((-.15, -.18, -.15), (.19, .29, .68)),),
+    'limb': (
+        ((-.39, -.27, -.19), (0, .21, .75)),
+        ((-.37, -.27, .75), (0, .21, 1.85)),
+        ((-.60, -.27, 1.85), (0, .21, 3.55)),
+        ((-.39, -.27, 3.55), (0, .21, 4.50)),
+    ),
+    'elbow': (((-.15, -.21, -.21), (.15, .21, .21)),),
+}
+BOX_CORNERS = np.array(list(np.ndindex(2, 2, 2)))
 
 
 # region 3D meshes (vibe-coded with AI, outside the course)
@@ -65,6 +81,17 @@ class EraArm(rtb.Robot):
         self.base_mesh = None
         # endregion
 
+        parts = [(0, 'gripper', np.eye(4))]
+        parts.extend((i, Path(shape.filename).stem, shape.T)
+                     for i, link in enumerate(self.links, 1) for shape in link.geometry)
+        self.box_frames, self.box_points = [], []
+        for frame, part, transform in parts:
+            for low, high in LINK_BOUNDS[part]:
+                corners = (low + BOX_CORNERS * (np.subtract(high, low))) * SCALE
+                self.box_frames.append(frame)
+                self.box_points.append(corners @ transform[:3, :3].T + transform[:3, 3])
+        self.box_points = np.array(self.box_points)
+
         # Start posture: the arm stays in the vertical plane along the module (rolls at +90 and
         # -90 deg, yaws at 0), elbow bent, free gripper about 4 m above the module and facing it
         # (pitches add up to 180 deg)
@@ -83,7 +110,7 @@ class EraArm(rtb.Robot):
         return result.q if result.success else None
 
     def body_points(self, q, trim=0.6 * SCALE):
-        """45 points along the axis of the arm in posture q, for the clearance checks.
+        """45 centreline samples for checking boxes around the module and parked cargo.
 
         The first and last `trim` of the arm are left out: there the grippers touch
         the fixtures by design. The points are on the axis: the thickness of the
@@ -93,6 +120,10 @@ class EraArm(rtb.Robot):
         arc = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(joints, axis=0), axis=1))]
         samples = np.linspace(trim, arc[-1] - trim, 45)
         return np.column_stack([np.interp(samples, arc, axis) for axis in joints.T])
+
+    def body_boxes(self, q):
+        frames = np.asarray(self.fkine_all(q).A)[self.box_frames]
+        return self.box_points @ frames[:, :3, :3].transpose(0, 2, 1) + frames[:, None, :3, 3]
 
     def swap_base(self, fixture):
         """Change of base: the free gripper, latched on `fixture`, becomes the base.

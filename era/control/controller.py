@@ -2,6 +2,7 @@ import numpy as np
 import roboticstoolbox as rtb
 
 from era.model.arm import SCALE
+from era.control.monitor import manipulability
 from era.control.trajectory import PEAK, smooth, smooth_rate
 
 
@@ -29,10 +30,11 @@ class Controller:
         self.qd_max = qd_max            # joint speed limit (rad/s)
         self.w_damp = w_damp            # damped least squares: below this manipulability the damping starts,
         self.lambda_max = lambda_max    # and this is the damping at manipulability 0
+        self.monitor = None
 
     def dls(self, J, v):
         """Joint speeds for the gripper speed v, with the damped least squares inverse of J."""
-        w = np.sqrt(abs(np.linalg.det(J @ J.T)))    # manipulability
+        w = manipulability(J)
         damping = 0.0
         if w < self.w_damp:                         # near a singularity: damp, the speeds stay small
             damping = self.lambda_max**2 * (1 - (w / self.w_damp)**2)
@@ -51,9 +53,14 @@ class Controller:
 
     def move_to(self, env, arm, goal, threshold=0.001, max_time=30.0, observe=None):
         """Go to a fixed goal. True if it arrived, False if max_time ran out."""
+        if self.monitor is not None:
+            self.monitor.begin('latch')
         t = 0.0
         while t < max_time:
-            v, arrived = rtb.p_servo(arm.fkine(arm.q), goal, gain=self.gain, threshold=threshold)
+            pose = arm.fkine(arm.q)
+            v, arrived = rtb.p_servo(pose, goal, gain=self.gain, threshold=threshold)
+            if self.monitor is not None:
+                self.monitor.track(1000 * np.linalg.norm(goal.t - pose.t) / SCALE)
             if arrived:
                 arm.qd = np.zeros(arm.n)    # stop the joints on the goal
                 return True
@@ -67,11 +74,16 @@ class Controller:
 
     def follow(self, env, arm, phase, observe=None):
         """Track the moving reference of a phase: v = v_ref + gain * error. Returns the max lag (m)."""
+        if self.monitor is not None:
+            self.monitor.begin(phase.name)
         t = 0.0
         worst = 0.0
         while t < phase.duration:
             T_ref = phase.reference(t)
             Te = arm.fkine(arm.q)
+            lag = np.linalg.norm(T_ref.t - Te.t) / SCALE
+            if self.monitor is not None:
+                self.monitor.track(1000 * lag)
 
             # Feedback: gain * error, in the frame of the gripper
             v, _ = rtb.p_servo(Te, T_ref, gain=self.gain)
@@ -88,7 +100,7 @@ class Controller:
                 arm.qd = np.zeros(arm.n)
                 return None
             t = t + self.dt
-            worst = max(worst, np.linalg.norm(T_ref.t - Te.t) / SCALE)
+            worst = max(worst, lag)
         return worst
 
     def follow_joints(self, env, arm, goal, observe):
@@ -104,11 +116,16 @@ class Controller:
         delta = goal - start
         duration = max(3.0, PEAK * np.max(np.abs(delta)) / self.qd_max)
         steps = int(np.ceil(duration / self.dt))
+        if self.monitor is not None:
+            self.monitor.begin('transfer')
         for k in range(steps):
             u = k / steps
             reference = start + smooth(u) * delta
             speed = smooth_rate(u) / (steps * self.dt)
-            arm.qd = self.limit_speed(speed * delta + self.gain * (reference - arm.q))
+            error = reference - arm.q
+            if self.monitor is not None:
+                self.monitor.track(np.degrees(np.max(np.abs(error))))
+            arm.qd = self.limit_speed(speed * delta + self.gain * error)
             env.step(self.dt)
             if observe is not None and observe() is False:
                 arm.qd = np.zeros(arm.n)

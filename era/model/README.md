@@ -57,5 +57,6 @@ inverse kinematics, redundancy.
 
 ## Open points
 - no joint limits in the model (`qlim`, section C of TODO.md)
-- the clearance uses points on the axis of the arm: the thickness of the links is ignored
+- the hull check uses boxes around the links. The station obstacle and cargo checks use
+  centreline samples of the arm
 - `REVIEW(cleanup)` flags in `station.py`

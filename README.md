@@ -64,6 +64,11 @@ python main.py cargo --nauka --random
 The planner checks four obstacle boxes for the two solar wings, the airlock and the radiator.
 Nauka cargo maps are saved to `results/nauka-routing.png`.
 
+Both layouts check boxes around the arm links against the module hull at each control step.
+The first 30 mm of each gripper are excluded from the hull check to allow latching.
+Each mission reports minimum hull clearance, manipulability, and joint-limit margin when
+limits are configured. The monitor records the initial, final and peak tracking error per phase.
+
 ### Experiments
 
 ```bash
@@ -142,7 +147,7 @@ ERA-walker-sim/
     control/             control of the free gripper (course concepts)
       trajectory.py      Phase: references that move in time (quintic time scaling)
       controller.py      Controller: resolved-rate control, damped pseudo-inverse, feedforward
-      monitor.py         (placeholder) safety monitor: manipulability, joint limits, clearance
+      monitor.py         per-step safety metrics and tracking-error progress
     task/                the job
       walker.py          Walker: step, pick and place (lift, transfer, approach, latch)
       planner.py         Planner: graph of the fixtures, breadth-first search

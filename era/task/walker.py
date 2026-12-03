@@ -4,6 +4,7 @@ import spatialmath as sm
 from era.model.arm import SCALE
 from era.model.payload import HEIGHT, SIZE, cargo_grasp
 from era.model.station import grasp
+from era.control.monitor import SafetyMonitor
 from era.control.trajectory import Phase
 
 
@@ -21,15 +22,20 @@ class Walker:
         self.obstacles = []
         self.errors = []
         self.min_gap = np.inf
+        self.monitor = SafetyMonitor(arm)
+        self.controller.monitor = self.monitor
 
     def stand_on(self, base_fixture, free_fixture):
         self.arm.base = base_fixture
         self.set_obstacles()
         for seed in self.module.posture_seeds(self.arm):
             q = self.arm.posture(grasp(free_fixture), seed)
-            if q is not None and self.clearance(q) >= -self.latch_threshold:
-                self.arm.q = q
-                return True
+            if q is not None:
+                hull, gap = self.clearances(q)
+                if self.clear(hull, gap):
+                    self.arm.q = q
+                    self.monitor.sample(self.arm, hull)
+                    return True
         return False
 
     def set_obstacles(self, exclude=None):
@@ -44,21 +50,29 @@ class Walker:
         return grasp(self.arm.fkine(q)) * sm.SE3.Tz(-HEIGHT)
 
     def clearance(self, q):
-        gap = self.module.arm_clearance(self.arm, q)
+        return min(self.clearances(q))
+
+    def clearances(self, q):
+        hull = self.module.arm_hull_clearance(self.arm, q)
+        gap = self.module.arm_obstacle_clearance(self.arm, q)
         if self.obstacles:
             gap = min(gap, self.box_gap(self.arm.body_points(q)))
         if self.held is not None:
             box = self.cargo[self.held]
             carried = box.points(self.carried_pose(q))
             gap = min(gap, self.module.clearance(carried), self.box_gap(carried))
-        return gap
+        return hull, gap
+
+    def clear(self, hull, gap):
+        return bool(hull > 0 and gap >= -self.latch_threshold)
 
     def observe(self):
         if self.held is not None:
             self.cargo[self.held].move(self.carried_pose(self.arm.q))
-        gap = self.clearance(self.arm.q)
-        self.min_gap = min(self.min_gap, gap)
-        return bool(gap >= -self.latch_threshold)
+        hull, gap = self.clearances(self.arm.q)
+        self.monitor.sample(self.arm, hull)
+        self.min_gap = min(self.min_gap, hull, gap)
+        return self.clear(hull, gap)
 
     def transfer_posture(self, goal, above):
         q0 = self.arm.q.copy()
@@ -69,9 +83,10 @@ class Walker:
             if q is None:
                 continue
             q = nearest(q, q0)
-            gap = min(self.clearance(q0 + u * (q - q0)) for u in np.linspace(0, 1, 25))
-            if gap >= -self.latch_threshold:
-                candidates.append((gap < 0.3 * SCALE, np.max(np.abs(q - q0)), q))
+            samples = [self.clearances(q0 + u * (q - q0)) for u in np.linspace(0, 1, 25)]
+            hull, gap = np.min(samples, axis=0)
+            if self.clear(hull, gap):
+                candidates.append((min(hull, gap) < 0.3 * SCALE, np.max(np.abs(q - q0)), q))
         if not candidates:
             return None
         return min(candidates, key=lambda candidate: candidate[:2])[2]
@@ -113,6 +128,7 @@ class Walker:
             if not self.reach(grasp(fixture)):
                 return False
             self.arm.swap_base(fixture)
+            return self.observe()
         elif kind == 'pick':
             if self.held is not None:
                 return False

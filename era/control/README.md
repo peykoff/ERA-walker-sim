@@ -7,7 +7,7 @@ arm, compute the joint speeds.
 |---|---|
 | `trajectory.py` | `smooth()`: quintic time scaling; `Phase`: a reference that moves in time (lift, approach) |
 | `controller.py` | `Controller`: resolved-rate control, damped pseudo-inverse, feedforward, joint speed limit |
-| `monitor.py` | (not implemented) safety monitor, section C of TODO.md |
+| `monitor.py` | minimum hull clearance, manipulability, configured joint margins and error progress |
 
 ## Control law
 

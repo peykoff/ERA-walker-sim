@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import swift
 
 from era.control.controller import Controller
+from era.control.monitor import SafetyMonitor
 from era.model.arm import EraArm
 from era.model.payload import COLORS, Payload
 from era.task.planner import bfs
@@ -13,6 +14,7 @@ from era.task.walker import Walker
 class Result:
     time: float
     latch_mm: float
+    monitor: SafetyMonitor
 
 
 def valid_start(graph, start, goals):
@@ -65,7 +67,7 @@ def plan_mission(graph, start, goals=(), destination=None):
                     blocked.add((a, b))
                     break
             else:
-                return route, Result(env.sim_time, 1000 * max(walker.errors, default=0))
+                return route, Result(env.sim_time, 1000 * max(walker.errors, default=0), walker.monitor)
         finally:
             env.close()
     return None

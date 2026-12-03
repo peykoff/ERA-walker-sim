@@ -32,6 +32,8 @@ class Module:
 
         self.radius = radius * SCALE    # radius of the module (2.1 m real)
         self.half_length = length / 2 * SCALE    # from the middle to one end (6.5 m real)
+        self.hull_axis = np.array([-self.half_length, self.half_length])
+        self.hull_radii = np.array([self.radius, self.radius])
         # center `height` above the floor of Swift: high, so that the floor is farther than the
         # camera can see (10 m) and the station floats, as in space; a quarter turn about y
         # takes its axis (x) down (-z) and its top (+z) towards +x
@@ -77,8 +79,25 @@ class Module:
     def obstacle_clearance(self, points):
         return np.inf
 
+    def arm_hull_clearance(self, arm, q):
+        boxes = self.local(arm.body_boxes(q))
+        x, radial = boxes[:, :, 0], boxes[:, :, 1:]
+        low, high = self.hull_axis[:-1], self.hull_axis[1:]
+        slopes = np.diff(self.hull_radii) / (high - low)
+        offsets = self.hull_radii[:-1] - slopes * low
+        cap = np.maximum(x.min(axis=1)[:, None] - high, low - x.max(axis=1)[:, None])
+        direction = radial.mean(axis=1)
+        direction /= np.maximum(np.linalg.norm(direction, axis=1, keepdims=True), 1e-12)
+        projection = (radial * direction[:, None, :]).sum(axis=-1)
+        side = (projection[:, :, None] - x[:, :, None] * slopes - offsets).min(axis=1)
+        side /= np.hypot(1, slopes)
+        return float(np.maximum(cap, side).min())
+
+    def arm_obstacle_clearance(self, arm, q):
+        return np.inf
+
     def arm_clearance(self, arm, q):
-        return self.clearance(arm.body_points(q))
+        return min(self.arm_hull_clearance(arm, q), self.arm_obstacle_clearance(arm, q))
 
     def posture_seeds(self, arm):
         return arm.qr, -arm.qr

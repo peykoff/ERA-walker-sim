@@ -70,6 +70,7 @@ def walk(args):
     route, stats = mission
     print('path', [state.base for state in route.states])
     print(f'{len(route.actions)} steps | {stats.time:.1f} s | max latch error {stats.latch_mm:.3f} mm')
+    print(stats.monitor.summary())
     if not args.headless:
         from era.viz.scene import Scene
 
@@ -97,6 +98,7 @@ def cargo(args):
     goals, route, stats = planned
     print('Route', route_text(graph, route))
     print(f'Delivered {len(goals)}/{len(goals)} | {len(route.actions)} actions | {stats.time:.1f} s')
+    print(stats.monitor.summary())
     from era.viz.plots import save_map
 
     name = 'nauka-routing.png' if args.nauka else 'routing.png'
