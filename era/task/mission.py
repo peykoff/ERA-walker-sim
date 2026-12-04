@@ -79,8 +79,8 @@ def play_mission(scene, graph, route):
         scene.env.close()
         return False
     scene.add_arm(walker.arm)
-    for box, color in zip(walker.cargo, COLORS):
-        box.add(scene.env, color)
+    for box in walker.cargo:
+        box.add(scene.env)
     label = swift.Label('')
     scene.env.add(label)
     for i, action in enumerate(route.actions, 1):

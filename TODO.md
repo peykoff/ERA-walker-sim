@@ -25,9 +25,10 @@ and the handling of unsuitable postures during the walk.
 
 - [x] 11. Monitor at every control step: manipulability, margin when joint limits are configured,
   distance from the module and error progress per phase
-- [ ] 12. Joint limits in the model (`qlim`)
-- [ ] 13. Null space towards a preferred posture (use of the redundancy)
-- [ ] 14. Reactions and recovery: higher waypoint, recovery in the null space, safe stop
+- [x] 12. Joint limits in the model (`qlim`, assumed values), inverse kinematics inside them
+- [x] 13. Null space away from the joint limits (use of the redundancy)
+- [x] 14. Reactions and recovery: higher waypoint when no transfer posture is clear, recovery in
+  the null space, safe stop on contact or on a joint out of its limits
 - [x] 15. Check arm volumes against the module hull at each control step, allowing gripper contact
   at the mating faces
 
@@ -63,13 +64,15 @@ and the handling of unsuitable postures during the walk.
   "vibe-coded" regions and go back to simple cylinders)
 - [ ] 34. Report: model, control, experiments, results
 - [ ] 35. Video or live demo in Swift, and presentation
-- [x] 35a. ISS 3D model around the module in Swift; fixtures scattered at random (`walk --scattered`)
+- [x] 35a. ISS 3D model around the module in Swift; fixtures scattered at random (now the default of `walk`)
 - [x] 35c. NASA IGOAL model of the ISS in place of the first one
 - [x] 35d. The ERA-like arm of the model, folded on the narrow part of Nauka, removed in blender/build_iss_igoal.py
 - [x] 35f. For Friday: the walk back on the plain cylinder (scattered fixtures too), with the ISS
   drawn behind it, apart (Nauka is too detailed for now)
 - [x] 35g. Put the module on the station in place of Nauka: blender/build_iss_igoal.py removes
   Nauka and what was mounted on it, the scene draws the station in the frame of the module
+- [x] 35h. Simpler commands: random fixtures are the default walk (the grid of 25 fixtures and
+  `--start`, `--tip`, `--goal` removed); `cargo` also shows the mission in Swift (`--headless` to skip)
 - [ ] 35b. Collisions of the arm with the rest of the ISS (only the module is checked): at least
   the big parts near Nauka (solar panels, radiator, fairings, docked modules), as obstacles both
   for the planner and for the controller

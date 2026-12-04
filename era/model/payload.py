@@ -1,10 +1,9 @@
 from itertools import product
 
 import numpy as np
-import spatialgeometry as sg
 import spatialmath as sm
 
-from era.model.arm import SCALE
+from era.model.arm import SCALE, mesh
 from era.model.station import grasp
 
 SIZE = np.array([1.0, 1.0, 0.8]) * SCALE
@@ -22,14 +21,18 @@ class Payload:
         self.pose = pose
         self.shape = None
 
-    def add(self, env, color):
-        self.shape = sg.Cuboid(scale=SIZE.tolist(), pose=self.pose * sm.SE3.Tz(HEIGHT / 2), color=color)
+    def add(self, env):
+        # region 3D meshes (vibe-coded with AI, outside the course)
+        # meshes/payload.glb (from v1): a box of SIZE with its frame on the bottom face and a
+        # fixture on top, where the gripper takes it
+        self.shape = mesh('payload', self.pose)
+        # endregion
         env.add(self.shape)
 
     def move(self, pose):
         self.pose = pose
         if self.shape is not None:
-            self.shape.T = pose * sm.SE3.Tz(HEIGHT / 2)
+            self.shape.T = pose
 
     def points(self, pose=None):
         pose = self.pose if pose is None else pose

@@ -8,10 +8,6 @@ from era.control.monitor import SafetyMonitor
 from era.control.trajectory import Phase
 
 
-def nearest(q, reference):
-    return reference + (q - reference + np.pi) % (2 * np.pi) - np.pi
-
-
 class Walker:
     def __init__(self, env, arm, module, controller, lift_height=0.5, latch_threshold=0.0001):
         self.env, self.arm, self.module, self.controller = env, arm, module, controller
@@ -72,7 +68,8 @@ class Walker:
         hull, gap = self.clearances(self.arm.q)
         self.monitor.sample(self.arm, hull)
         self.min_gap = min(self.min_gap, hull, gap)
-        return self.clear(hull, gap)
+        # safe stop: the motion ends on contact or on a joint out of its limits
+        return self.clear(hull, gap) and self.arm.within_limits(self.arm.q)
 
     def transfer_posture(self, goal, above):
         q0 = self.arm.q.copy()
@@ -82,7 +79,9 @@ class Walker:
             q = self.arm.posture(above, seed if q_on is None else q_on)
             if q is None:
                 continue
-            q = nearest(q, q0)
+            q = self.arm.closest_within_limits(q, q0)
+            if q is None:
+                continue
             samples = [self.clearances(q0 + u * (q - q0)) for u in np.linspace(0, 1, 25)]
             hull, gap = np.min(samples, axis=0)
             if self.clear(hull, gap):
@@ -99,15 +98,23 @@ class Walker:
     def reach(self, goal):
         s1, a1, h1 = self.surface_pose(self.arm.fkine(self.arm.q))
         s2, a2, h2 = self.surface_pose(goal)
-        h = self.lift_height
-        lift = Phase('lift', self.module, (s1, a1, h1), (s1, a1, h1 + h))
-        approach = Phase('approach', self.module, (s2, a2, h2 + h), (s2, a2, h2))
         try:
-            if self.controller.follow(self.env, self.arm, lift, self.observe) is None:
-                return False
-            q_above = self.transfer_posture(goal, goal * sm.SE3.Tz(-h))
+            # lift, and find a posture above the goal from where the transfer touches nothing;
+            # if there is none, recovery: lift again, to a waypoint twice as high, and retry
+            height = 0.0
+            q_above = None
+            for h in (self.lift_height, 2 * self.lift_height):
+                lift = Phase('lift', self.module, (s1, a1, h1 + height), (s1, a1, h1 + h))
+                if self.controller.follow(self.env, self.arm, lift, self.observe) is None:
+                    return False
+                height = h
+                q_above = self.transfer_posture(goal, goal * sm.SE3.Tz(-h))
+                if q_above is not None:
+                    break
+                self.monitor.recoveries = self.monitor.recoveries + 1
             if q_above is None or not self.controller.follow_joints(self.env, self.arm, q_above, self.observe):
                 return False
+            approach = Phase('approach', self.module, (s2, a2, h2 + height), (s2, a2, h2))
             if self.controller.follow(self.env, self.arm, approach, self.observe) is None:
                 return False
             if not self.controller.move_to(self.env, self.arm, goal, threshold=self.latch_threshold,

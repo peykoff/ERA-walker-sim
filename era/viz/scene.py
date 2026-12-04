@@ -1,10 +1,8 @@
 import numpy as np
 import spatialgeometry as sg
-import spatialmath as sm
 import swift
 
 from era.model.arm import MESH_DIR, SCALE, mesh
-from era.model.nauka import Nauka
 from era.model.payload import COLORS
 from era.model.station import FIXTURE_SIZE
 
@@ -32,37 +30,26 @@ class Scene:
         ]
         # endregion
 
-        on_nauka = isinstance(module, Nauka)
         self.env = swift.Swift()
         self.env.launch(realtime=True, lights=lights)
         # camera position and point it looks at, both relative to the center of the module: in front
         # of it, on the side of its top, a little above its middle (the module stands up)
-        camera = [0.95, -1.5, -0.15] if on_nauka else [1.1, 1.6, 0.25]
-        target = [0.0, 0.0, -0.20] if on_nauka else [0.3, 0.0, -0.05]
-        self.env.set_camera_pose(center + camera, center + target)
+        self.env.set_camera_pose(center + [1.1, 1.6, 0.25], center + [0.3, 0.0, -0.05])
 
         # region 3D meshes (vibe-coded with AI, outside the course)
-        if on_nauka:
-            self.env.add(mesh('iss_nauka', module.frame))
-            for i, ((low, high), rotation) in enumerate(zip(module.boxes, module.box_rotations)):
-                pose = module.frame * sm.SE3.Rt(rotation, rotation @ ((low + high) / 2))
-                color = (0.36, 0.62, 1.0, 0.25) if i < 2 else (0.94, 0.45, 0.18, 0.25)
-                self.env.add(sg.Cuboid(scale=high - low, pose=pose, color=color))
-        else:
-            self.env.add(mesh('module', module.frame))
+        self.env.add(mesh('module', module.frame))
         # The International Space Station (meshes/iss.glb, made by blender/build_iss_igoal.py from
         # a NASA model) without Nauka, already in the frame of the module: the module is in the
         # place of Nauka, from the nadir port of Zvezda (top) to Prichal (bottom, to the Earth)
-        if not on_nauka and (MESH_DIR / 'iss.glb').exists():
+        if (MESH_DIR / 'iss.glb').exists():
             self.env.add(mesh('iss', module.frame))
         # endregion
 
-        radius = 0.16 if on_nauka else FIXTURE_SIZE
         for i in range(len(fixtures)):
             color = ORANGE
             if i == goal_index:
                 color = GREEN
-            self.env.add(sg.Cylinder(radius=radius * SCALE, length=0.05 * SCALE, pose=fixtures[i],
+            self.env.add(sg.Cylinder(radius=FIXTURE_SIZE * SCALE, length=0.05 * SCALE, pose=fixtures[i],
                                      color=color))
 
         for i, pad in enumerate(pads):

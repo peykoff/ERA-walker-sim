@@ -24,6 +24,18 @@ LINK_BOUNDS = {
 }
 BOX_CORNERS = np.array(list(np.ndindex(2, 2, 2)))
 
+# Joint limits [deg]: our assumption, the real ones of ERA are not public. The same for the two
+# halves of the arm and symmetric about 0, so that they still hold after a change of base
+# (swap_base reads the joints from the other end, some with the opposite sign)
+ROLL, YAW, PITCH = 270.0, 150.0, 180.0
+# The elbow bends one way only: the angle between the two limbs goes from 30 deg (folded) to
+# 160 deg (almost straight). q3 = 0 is the straight arm, so q3 = 180 - that angle, from 20 to
+# 150 deg. swap_base keeps q3 as it is, so these limits hold after a change of base too. The
+# straight arm (the singularity of the elbow) is out of the limits
+ELBOW_FOLDED, ELBOW_OPEN = 30.0, 160.0
+LOWER_LIMITS = np.radians([-ROLL, -YAW, -PITCH, 180.0 - ELBOW_OPEN, -PITCH, -YAW, -ROLL])
+UPPER_LIMITS = np.radians([ROLL, YAW, PITCH, 180.0 - ELBOW_FOLDED, PITCH, YAW, ROLL])
+
 
 # region 3D meshes (vibe-coded with AI, outside the course)
 
@@ -97,17 +109,53 @@ class EraArm(rtb.Robot):
         # (pitches add up to 180 deg)
         self.qr = np.array([np.pi / 2, 0, 0.2, 1.4, np.pi - 1.6, 0, -np.pi / 2])
         self.q = self.qr.copy()
+        self.qlim = np.array([LOWER_LIMITS, UPPER_LIMITS])
+
+    def within_limits(self, q):
+        """True if every joint of q is inside its limits."""
+        return bool(np.all(q >= self.qlim[0]) and np.all(q <= self.qlim[1]))
+
+    def elbow_up(self, q):
+        """The same pose of the free gripper with the elbow bent the positive way (the only one
+        within its limits). The arm turned by half a turn about the axis of every link:
+        Rz(pi) moved along the chain changes the sign of the yaws (y) and of the pitches and the
+        elbow (x), and is absorbed by the two rolls (z)."""
+        if q[3] >= 0:
+            return q
+        return np.array([q[0] + np.pi, -q[1], -q[2], -q[3], -q[4], -q[5], q[6] + np.pi])
+
+    def closest_within_limits(self, q, reference):
+        """The same posture as q (elbow bent the positive way), each joint moved by whole turns
+        to be as close as possible to `reference` while inside its limits; None if a joint
+        cannot be inside them (the elbow out of 20-150 deg)."""
+        q = self.elbow_up(q)
+        result = np.zeros(self.n)
+        for i in range(self.n):
+            best = None
+            for turns in range(-2, 3):
+                angle = q[i] + 2 * np.pi * turns
+                inside = self.qlim[0, i] <= angle <= self.qlim[1, i]
+                if inside and (best is None or abs(angle - reference[i]) < abs(best - reference[i])):
+                    best = angle
+            if best is None:
+                return None
+            result[i] = best
+        return result
 
     def posture(self, goal, seed=None):
         """Joint angles that put the free gripper on `goal` (world frame), or None.
 
-        Numerical inverse kinematics (Levenberg-Marquardt) from `seed` (default: qr),
-        without joint limits. Different seeds can give different solutions: the arm
-        is redundant (7 joints for a 6D pose).
+        Numerical inverse kinematics (Levenberg-Marquardt) from `seed` (default: qr). The
+        solution is taken inside the joint limits by whole turns of the joints, closest to the
+        seed. Different seeds can give different solutions: the arm is redundant (7 joints for
+        a 6D pose).
         """
-        result = self.ikine_LM(self.base.inv() * goal, q0=self.qr if seed is None else seed,
-                               slimit=5, joint_limits=False, seed=0)
-        return result.q if result.success else None
+        if seed is None:
+            seed = self.qr
+        result = self.ikine_LM(self.base.inv() * goal, q0=seed, slimit=5, joint_limits=False, seed=0)
+        if not result.success:
+            return None
+        return self.closest_within_limits(result.q, seed)
 
     def body_points(self, q, trim=0.6 * SCALE):
         """45 centreline samples for checking boxes around the module and parked cargo.

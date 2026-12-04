@@ -1,7 +1,7 @@
 """ERA walker: demo of the walking arm.
 
-    python main.py walk  [--start I] [--tip J] [--goal K] [--nauka | --scattered [--seed N]] [--headless]
-    python main.py cargo (--random | --manual MISSION.json) [--nauka]
+    python main.py walk  [--seed N] [--headless]
+    python main.py cargo (--random | --manual MISSION.json) [--headless]
 """
 
 import argparse
@@ -9,7 +9,6 @@ from contextlib import suppress
 from pathlib import Path
 from random import Random
 
-from era.model.nauka import Nauka
 from era.task.mission import plan_mission, play_mission
 from era.task.planner import Planner, State
 from era.task.scenario import make_graph, manual_setup, random_mission, read_layout, route_text
@@ -24,44 +23,39 @@ def read_args(parser):
 
 
 def walk(args):
-    """Walk from fixture args.start to fixture args.goal, then show it in Swift."""
-    # the arm walks on the plain module (a cylinder 13 m long and 4.2 m wide), drawn on the ISS
-    # in the place of Nauka
-    module = Nauka() if args.nauka else Module()
-    if args.scattered:
-        # fixtures at random all around the module, also how many.
-        # Without --seed a new one each time, printed to see the same case again
-        if args.seed is None:
-            args.seed = Random().randrange(1000)
-        fixtures = module.scattered_fixtures(seed=args.seed)
-        print(f'{len(fixtures)} fixtures (seed {args.seed})')
-    else:
-        # the rings of fixtures of the module
-        fixtures = module.fixtures()
-    # by default from the first fixture (one end of the module) to the last one (the other end)
-    if args.start is None:
-        args.start = 0
-    if args.goal is None:
-        args.goal = len(fixtures) - 1
-    graph = Planner(fixtures, module)
-    if args.start not in graph.steps or args.goal not in graph.steps:
-        return False
-    path = graph.path(args.start, args.goal)
+    """Walk from the first fixture (one end of the module) to the last one (the other end),
+    then show it in Swift."""
+    # the plain module (a cylinder 13 m long and 4.2 m wide), drawn on the ISS in the place of
+    # Nauka, with fixtures at random all around it, also how many. Without --seed new cases until
+    # one has a path, its seed printed to see the same case again
+    module = Module()
+    seeds = [args.seed]
+    if args.seed is None:
+        rng = Random()
+        seeds = []
+        for attempt in range(20):
+            seeds.append(rng.randrange(1000))
+    for seed in seeds:
+        fixtures = module.fixtures(seed=seed)
+        start = 0
+        goal = len(fixtures) - 1
+        graph = Planner(fixtures, module)
+        path = graph.path(start, goal)
+        if path is not None:
+            break
+    print(f'{len(fixtures)} fixtures (seed {seed})')
     if path is None:
-        print(f'no path from fixture {args.start} to fixture {args.goal}')
+        print(f'no path from fixture {start} to fixture {goal}')
         return False
-    # where the free gripper is latched at the start: the given one, or else the first that works,
-    # beginning with the next fixture on the path (never the goal, or there is nothing to walk)
-    if args.tip is not None:
-        tips = [args.tip]
-    else:
-        tips = []
-        for j in path[1:2] + list(graph.steps[args.start]):
-            if j not in tips and j != args.goal:
-                tips.append(j)
+    # where the free gripper is latched at the start: the first that works, beginning with the
+    # next fixture on the path (never the goal, or there is nothing to walk)
+    tips = []
+    for j in path[1:2] + list(graph.steps[start]):
+        if j not in tips and j != goal:
+            tips.append(j)
     mission = None
     for tip in tips:
-        mission = plan_mission(graph, State(args.start, ('socket', tip)), destination=args.goal)
+        mission = plan_mission(graph, State(start, ('socket', tip)), destination=goal)
         if mission is not None:
             break
     if mission is None:
@@ -74,13 +68,14 @@ def walk(args):
     if not args.headless:
         from era.viz.scene import Scene
 
-        return play_mission(Scene(module, graph.fixtures, args.goal), graph, route)
+        return play_mission(Scene(module, graph.fixtures, goal), graph, route)
     return True
 
 
 def cargo(args):
-    """Move two or three cargo boxes to their goals, save the map in results/routing.png."""
-    module = Nauka() if args.nauka else Module()
+    """Move a cargo box to its goal, save the map in results/routing.png,
+    then show it in Swift."""
+    module = Module()
     layout = {} if args.random else read_layout(args.manual, module)
     if layout is None:
         return False
@@ -101,8 +96,12 @@ def cargo(args):
     print(stats.monitor.summary())
     from era.viz.plots import save_map
 
-    name = 'nauka-routing.png' if args.nauka else 'routing.png'
-    save_map(graph, route, goals, 0, Path('results') / name)
+    save_map(graph, route, goals, 0, Path('results/routing.png'))
+    if not args.headless:
+        from era.viz.scene import Scene
+
+        scene = Scene(graph.module, graph.fixtures, pads=graph.pads, goals=goals)
+        return play_mission(scene, graph, route)
     return True
 
 
@@ -110,21 +109,16 @@ def main():
     parser = argparse.ArgumentParser(description='ERA walker', exit_on_error=False)
     commands = parser.add_subparsers(dest='command', required=True)
 
-    walk_parser = commands.add_parser('walk', help='walk between two fixtures', exit_on_error=False)
-    walk_parser.add_argument('--start', type=int, help='fixture of the base (index)')
-    walk_parser.add_argument('--tip', type=int, help='fixture of the free gripper at the start (index)')
-    walk_parser.add_argument('--goal', type=int, help='fixture to reach (index)')
-    walk_layouts = walk_parser.add_mutually_exclusive_group()
-    walk_layouts.add_argument('--scattered', action='store_true', help='fixtures at random all around the module')
-    walk_layouts.add_argument('--nauka', action='store_true', help='use the four fixture estimates on Nauka')
-    walk_parser.add_argument('--seed', type=int, help='seed of the scattered fixtures (random if not given)')
+    walk_parser = commands.add_parser('walk', help='walk from one end of the module to the other',
+                                      exit_on_error=False)
+    walk_parser.add_argument('--seed', type=int, help='seed of the random fixtures (random if not given)')
     walk_parser.add_argument('--headless', action='store_true', help='plan and check only, no Swift')
 
-    cargo_parser = commands.add_parser('cargo', help='move two or three cargo boxes', exit_on_error=False)
+    cargo_parser = commands.add_parser('cargo', help='move a cargo box', exit_on_error=False)
     modes = cargo_parser.add_mutually_exclusive_group(required=True)
-    modes.add_argument('--random', action='store_true', help='route two or three random cargo boxes')
-    modes.add_argument('--manual', type=Path, metavar='MISSION.json', help='load cargo positions and goals')
-    cargo_parser.add_argument('--nauka', action='store_true', help='use the Nauka layout')
+    modes.add_argument('--random', action='store_true', help='a cargo box from a random pad to another')
+    modes.add_argument('--manual', type=Path, metavar='MISSION.json', help='load the cargo position and goal')
+    cargo_parser.add_argument('--headless', action='store_true', help='plan and save the map only, no Swift')
 
     args = read_args(parser)
     if args is None:

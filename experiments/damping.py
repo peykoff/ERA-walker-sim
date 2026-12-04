@@ -34,7 +34,9 @@ STRATEGIES = {
 
 
 def stretch(params):
-    controller = LoggedController(gain=1.0, **params)
+    # null space off: this experiment isolates the damping (the elbow limit would stop the real
+    # arm before it is straight)
+    controller = LoggedController(gain=1.0, null_gain=0.0, **params)
     env, walker = stand(controller)
     s, angle, height = where(walker)
     up = (s, angle, height + LIFT * SCALE)

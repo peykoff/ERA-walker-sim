@@ -1,7 +1,7 @@
 == E3. Damping: line along the module from s = -3 to 6 m, 0.5 m above it, base at s = -6 m (joint speed limit 0.5 rad/s)
                              min manip.   max |qd| asked   max err s<2    max err
 pseudo-inverse                 4.30e-05    8289.262rad/s       0.056mm     3414mm
-damped, σ² = 1e-4              4.45e-12      10.801rad/s       0.975mm     3134mm
+damped, σ² = 1e-4              4.70e-12      10.802rad/s       0.975mm     3135mm
 damped, σ² = 1e-3              4.34e-10       0.299rad/s       9.083mm     3354mm
 damped, σ² = 1e-2              6.90e-09       0.139rad/s      78.772mm     3354mm
 ours: damped only near it      4.52e-10       0.471rad/s       0.056mm     3354mm

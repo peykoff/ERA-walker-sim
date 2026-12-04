@@ -30,8 +30,16 @@ base = fixture
 - Change of base (`swap_base`): the gripper that has just latched becomes the base. The arm
   is the same read from both ends, so only the joints are read backwards:
   `q_new = [q6, -q5, q4, q3, q2, -q1, q0]` (only the yaws change sign).
-- `posture()`: numerical inverse kinematics (Levenberg-Marquardt), no joint limits. The arm
-  is redundant (7 joints for a 6D pose): different seeds give different solutions.
+- Joint limits `qlim` (`LOWER_LIMITS`, `UPPER_LIMITS`): rolls ±270°, yaws ±150°, pitches
+  ±180°, elbow 20° to 150° (30° to 160° between the two limbs: it bends one way only and never
+  gets straight), our assumption. `elbow_up(q)` turns a posture with the elbow bent the other
+  way into the same pose of the gripper with the elbow positive (rolls + 180°, the other joints
+  with the opposite sign). The same for both halves and symmetric about 0, so they still hold after
+  `swap_base`. `within_limits(q)`; `closest_within_limits(q, reference)` turns the joints by
+  whole turns to put them inside the limits, as close as possible to `reference`.
+- `posture()`: numerical inverse kinematics (Levenberg-Marquardt), solution taken inside the
+  joint limits. The arm is redundant (7 joints for a 6D pose): different seeds give different
+  solutions.
 
 ## The module
 
@@ -40,8 +48,8 @@ base = fixture
   Nauka), so s = -6 is at the top. `local()` takes points back to the frame of the module.
 - A fixture is written `(s, angle)`: s meters along the axis, angle degrees around it
   (0 = top of the module frame). Its frame has z pointing out of the module.
-- 25 fixtures: rings at s = -6, -3, 0, 3, 6 m, angles -90, -45, 0, 45, 90 deg, or
-  `scattered_fixtures()`: 6 to 10 at random all around, at least 1.5 m apart.
+- `fixtures(seed)`: 6 to 10 fixtures at random all around, at least 1.5 m apart (the same seed
+  gives the same fixtures).
 - `clearance()`: signed distance, positive outside, negative inside. `above()`: height of a
   point above the side of the module.
 
@@ -56,7 +64,7 @@ forward kinematics with elementary transforms, Jacobian (from the toolbox), nume
 inverse kinematics, redundancy.
 
 ## Open points
-- no joint limits in the model (`qlim`, section C of TODO.md)
+- the joint limits are an assumption, not the values of the real ERA
 - the hull check uses boxes around the links. The station obstacle and cargo checks use
   centreline samples of the arm
 - `REVIEW(cleanup)` flags in `station.py`

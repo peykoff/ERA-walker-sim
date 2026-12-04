@@ -6,6 +6,6 @@ feedback + feedforward      0.011    0.007    0.004    0.001    0.001    0.000  
 
 stability: still reference 10 mm away, error after 40 steps (predicted 10 * |1 - lambda dt|^k)
   lambda dt = 0.3 (lambda =    60):  measured  6.367e-06 mm   predicted  6.367e-06 mm
-  lambda dt = 1.5 (lambda =   300):  measured  1.962e-11 mm   predicted  9.095e-12 mm
+  lambda dt = 1.5 (lambda =   300):  measured  8.882e-12 mm   predicted  9.095e-12 mm
   lambda dt = 1.9 (lambda =   380):  measured     0.1478 mm   predicted     0.1478 mm
   lambda dt = 2.1 (lambda =   420):  measured      479.7 mm   predicted      452.6 mm

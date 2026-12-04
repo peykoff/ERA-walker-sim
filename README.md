@@ -20,54 +20,48 @@ Run every command below from the project folder, with that environment active.
 Two commands, `walk` and `cargo`. `python main.py -h`, `python main.py walk -h` and
 `python main.py cargo -h` list the options.
 
-### `walk`: the arm walks from one fixture to another
+### `walk`: the arm walks from one end of the module to the other
 
 ```bash
-python main.py walk                              # 25 fixtures on rings, from the first to the last one
-python main.py walk --start 2 --goal 20          # between two chosen fixtures
-python main.py walk --start 2 --tip 5 --goal 20  # also where the free gripper is latched at the start
-python main.py walk --scattered                  # 6 to 10 fixtures at random, a new case each time
-python main.py walk --scattered --seed 5         # the same random case again
-python main.py walk --scattered --seed 5 --headless   # plan and check only, no Swift
+python main.py walk                     # 6 to 10 fixtures at random, a new case each time
+python main.py walk --seed 5            # the same random case again
+python main.py walk --seed 5 --headless # plan and check only, no Swift
 ```
 
 | Option | What it does | Default |
 |---|---|---|
-| `--start I` | fixture of the base (index) | the first fixture |
-| `--goal K` | fixture to reach (index) | the last fixture |
-| `--tip J` | fixture of the free gripper at the start (index) | the first one that works, from the next fixture of the path |
-| `--scattered` | fixtures at random all around the module instead of on rings | off |
-| `--seed N` | seed of the scattered fixtures (with `--scattered`) | random, printed |
+| `--seed N` | seed of the random fixtures | random, printed (new seeds until one has a path) |
 | `--headless` | plan the walk and check it in a simulation without Swift | off |
 
-It prints the path (the fixtures the base goes through), the number of steps, the time and the
-largest error at the latches, then shows the walk in Swift. If no path exists, it says so.
+The base starts on the first fixture (top end of the module) and walks to the last one (bottom
+end); the free gripper starts on the first fixture that works, beginning with the next one on the
+path. It prints the path (the fixtures the base goes through), the number of steps, the time and
+the largest error at the latches, then shows the walk in Swift. If no path exists, it says so.
 
-### `cargo`: the arm moves two or three cargo boxes to their goals
+### `cargo`: the arm moves a cargo box to its goal
 
 ```bash
-python main.py cargo --random                  # two or three cargo boxes at random
+python main.py cargo --random                  # a cargo box from a random pad to another
 python main.py cargo --manual mission.json     # cargo positions and goals from a file (below)
+python main.py cargo --random --headless       # plan and save the map only, no Swift
 ```
 
-One of the two options is required. Both print the route and save the maps of the walker and
-of the cargo to `results/routing.png`; `cargo` does not open Swift.
+One of the two options is required. Both print the route, save the maps of the walker and of the
+cargo to `results/routing.png` and then show the mission in Swift (not with `--headless`). The
+fixtures are the random ones of seed 1 (`CARGO_SEED` in `era/task/scenario.py`), so the same
+mission file always gives the same case.
 
-### Nauka layout
-
-```bash
-python main.py walk --nauka --headless
-python main.py cargo --nauka --random
-```
-
-`--nauka` uses the four fixture estimates and the full Nauka mesh in `meshes/iss_nauka.glb`.
-The planner checks four obstacle boxes for the two solar wings, the airlock and the radiator.
-Nauka cargo maps are saved to `results/nauka-routing.png`.
-
-Both layouts check boxes around the arm links against the module hull at each control step.
+The walk checks boxes around the arm links against the module hull at each control step.
 The first 30 mm of each gripper are excluded from the hull check to allow latching.
-Each mission reports minimum hull clearance, manipulability, and joint-limit margin when
-limits are configured. The monitor records the initial, final and peak tracking error per phase.
+Each mission reports minimum hull clearance, manipulability, joint-limit margin and how many
+higher waypoints it took. The monitor records the initial, final and peak tracking error per phase.
+
+Unsuitable postures: the joints have limits (rolls ±270°, yaws ±150°, pitches ±180°; the elbow
+bends one way only, 30° to 160° between the two limbs, so it never gets straight; our
+assumption: the real ones of ERA are not public). The inverse kinematics takes its
+solution inside them, the null space of the Jacobian moves the joints away from a limit closer
+than 30°, a joint out of its limits stops the motion (safe stop), and if no transfer posture is
+clear the arm lifts to a waypoint twice as high and tries again.
 
 ### Experiments
 
@@ -94,11 +88,8 @@ With Blender (not the Python of the project) and the NASA model downloaded; add
 up, with the Earth below as for Nauka on the real station, so the arm walks downwards from the
 first fixtures to the last ones.
 
-Without `--scattered` the module has 25 fixtures, numbered ring by ring: index = 5 * r + k, with
-r = 0..4 the ring at s = -6, -3, 0, 3, 6 m (s = -6 at the top) and k = 0..4 the angle -90, -45, 0,
-45, 90 deg around it (0 = the side towards the camera). `--scattered` puts 6 to 10 fixtures at
-random all around it, at least 1.5 m apart: the first one (the start) in the first 1.5 m, the last
-one (the goal) in the last 1.5 m.
+The module has 6 to 10 fixtures at random all around it, at least 1.5 m apart: the first one
+(the start) in the first 1.5 m, the last one (the goal) in the last 1.5 m.
 
 The module is on the International Space Station in the place of Nauka (`meshes/iss.glb`, from
 the NASA model "International Space Station (ISS) (D) (IGOAL)", made lighter by
@@ -108,24 +99,23 @@ and the truss across. The module floats high above the floor of Swift (12 units,
 so the floor is out of sight.
 
 The station is only drawn: the planner and the controller check only the module, so the arm can
-pass through the rest of the station, above all near the top (the ring at s = -6 m is 0.5 m from
+pass through the rest of the station, above all near the top (s = -6 m is 0.5 m from
 Zvezda). Avoiding it is the next step (item 35b of TODO.md).
 
 ### Manual cargo missions
 
 Both `cargo` modes save the walker and cargo maps to `results/routing.png`.
 Save the example below as `mission.json` in the project directory for manual mode.
-`cargo` holds two or three `[start, goal]` pairs. Each point is `[s, angle]` in meters and degrees.
-`start` sets the two starting sockets. You can also supply `sockets` and `pads` as coordinate lists.
+`cargo` holds one `[start, goal]` pair (the box, drawn with `meshes/payload.glb`). Each point is `[s, angle]` in meters and degrees.
+`start` (optional) sets the two starting sockets; without it the base is on the first fixture and
+the free gripper on the first one it can reach. You can also supply `sockets` and `pads` as
+coordinate lists (with `sockets`, those replace the random fixtures).
 Cargo starts and goals are added to the pads automatically.
 
 ```json
 {
-  "start": [[3, -90], [3, 0]],
   "cargo": [
-    [[5.5, -45], [3.5, -45]],
-    [[-3, 45], [0.5, -45]],
-    [[-2.5, -45], [-6, -45]]
+    [[5.5, -45], [-2.5, -45]]
   ]
 }
 ```
@@ -142,7 +132,7 @@ ERA-walker-sim/
   era/                   the library (imported, never run directly)
     model/               the world
       arm.py             EraArm: kinematic chain, inverse kinematics, change of base, SCALE
-      station.py         Module: the cylinder, its fixtures (on rings or scattered), clearance
+      station.py         Module: the cylinder, its random fixtures, clearance
       payload.py         Payload: the cargo boxes
     control/             control of the free gripper (course concepts)
       trajectory.py      Phase: references that move in time (quintic time scaling)

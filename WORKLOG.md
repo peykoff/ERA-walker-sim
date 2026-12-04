@@ -194,3 +194,33 @@ Experiments 21-27 of `TODO.md` are the same 7 experiments of v1; only 28 (whole 
 - Checked link volumes against the module hull and tracked minimum clearance and manipulability.
 - The monitor tracks configured joint margins and tracking error by phase.
 - Checked both walking layouts and cargo delivery in headless simulation.
+
+## 2026-12-04: Simpler commands
+
+- Removed the grid of 25 fixtures and the `--start`, `--tip`, `--goal` options: `walk` uses random
+  fixtures by default (new seeds until one has a path, `--seed` to repeat a case).
+- Removed the Nauka layout (`era/model/nauka.py`, `meshes/iss_nauka.glb`, `--nauka`): the plain
+  cylinder stays in the place of Nauka on the ISS.
+- `cargo` uses the random fixtures of seed 1 and shows the mission in Swift (`--headless` to skip).
+- Experiments use explicit fixtures (s = -6, -3, 0 m on top): same geometry, same numbers.
+
+## 2026-12-04: Unsuitable postures (items 12-14)
+
+- Joint limits (assumed: rolls ±270°, yaws ±150°, pitches ±180°, elbow ±165°), symmetric for
+  `swap_base`. Before them the missions took the rolls to ±280° and a pitch to 390°.
+- Inverse kinematics and transfer postures inside the limits (whole turns of the joints).
+- Null space `(I - J+ J) qd0` moving the joints away from a limit closer than 30°.
+- Safe stop on a joint out of its limits; higher waypoint (twice the lift) when no transfer is clear.
+- Checked: walks of seeds 7, 971, 408, random and manual cargo, experiments (same numbers),
+  and the higher waypoint forced on every step (mission still complete). Without the null space
+  the manual mission is almost the same (joint margin 18.76 vs 18.79 deg).
+
+## 2026-12-04: Elbow limits, one cargo box
+
+- The elbow bends one way only, 30° to 160° between the limbs (q3 from 20° to 150°): the straight
+  arm is out of the limits. Inverse kinematics solutions with the elbow the other way are turned
+  into the same pose with the elbow positive (`EraArm.elbow_up`, checked on 200 random postures).
+- With these limits the higher waypoint happens by itself (seed 8: 3 times, 5 steps).
+- E3 runs without the null space, to isolate the damping (same numbers as before).
+- `cargo` moves one box, drawn with `meshes/payload.glb` from v1 instead of a plain cuboid.
+

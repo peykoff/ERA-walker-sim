@@ -102,14 +102,6 @@ class Module:
     def posture_seeds(self, arm):
         return arm.qr, -arm.qr
 
-    def fixtures(self):
-        """Fixtures on the upper half of the module: 5 rings 3 m apart, at -90, -45, 0, 45, 90 deg."""
-        fixtures = []
-        for s in (-6.0, -3.0, 0.0, 3.0, 6.0):
-            for angle_deg in (-90.0, -45.0, 0.0, 45.0, 90.0):
-                fixtures.append(self.fixture(s, angle_deg))
-        return fixtures
-
     def random_fixture(self, rng, low, high, placed, min_gap):
         """A fixture at random between s = low and high [m], anywhere around the module and at
         least min_gap meters from the fixtures already placed; None if there is no room."""
@@ -125,7 +117,7 @@ class Module:
                 return candidate
         return None
 
-    def scattered_fixtures(self, seed=1, min_count=6, max_count=10, min_gap=1.5):
+    def fixtures(self, seed=1, min_count=6, max_count=10, min_gap=1.5):
         """Fixtures scattered at random all around the module, as on the real station.
 
         Their number is random too, from min_count to max_count (fewer if there is no more room),

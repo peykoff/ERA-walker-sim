@@ -6,12 +6,11 @@ import json
 from math import inf
 
 from era.model.arm import SCALE
-from era.model.nauka import Nauka, PADS as NAUKA_PADS
 from era.task.mission import plan_mission
 from era.task.planner import Planner, State
 from era.model.station import Module
 
-START = ((-6, 0), (-3, 0))
+CARGO_SEED = 1    # same random fixtures every time, so that a mission file always gives the same case
 PADS = ((5.5, -45), (-6, -45), (-2.5, -45), (0.5, -45), (3.5, -45), (-3, 45))
 
 
@@ -21,13 +20,11 @@ def coordinates(s, angle):
 
 def make_graph(layout, module=None):
     module = Module() if module is None else module
-    pads = NAUKA_PADS if isinstance(module, Nauka) else PADS
-    points = (*layout.get('pads', pads), *(p for pair in layout.get('cargo', ()) for p in pair))
+    points = (*layout.get('pads', PADS), *(p for pair in layout.get('cargo', ()) for p in pair))
     pads = dict.fromkeys(coordinates(*p) for p in points)
     sockets = layout.get('sockets')
-    fixtures = module.fixtures() if sockets is None else [module.fixture(*coordinates(*p)) for p in sockets]
-    cargo_pad = module.cargo_pad if isinstance(module, Nauka) else module.fixture
-    return Planner(fixtures, module, pads=[cargo_pad(*p) for p in pads])
+    fixtures = module.fixtures(seed=CARGO_SEED) if sockets is None else [module.fixture(*coordinates(*p)) for p in sockets]
+    return Planner(fixtures, module, pads=[module.fixture(*p) for p in pads])
 
 
 def manual_setup(graph, layout):
@@ -38,8 +35,13 @@ def manual_setup(graph, layout):
         key = coordinates(*p)
         return points.index(key) if key in points else -1
 
-    default_start = sockets[:2] if isinstance(graph.module, Nauka) and len(sockets) >= 2 else START
-    base, tip = (index(sockets, p) for p in layout.get('start', default_start))
+    if 'start' in layout:
+        base, tip = (index(sockets, p) for p in layout['start'])
+    else:
+        # the first fixture, with the free gripper on the first one it can reach
+        base, tip = 0, -1
+        if graph.steps.get(0):
+            tip = graph.steps[0][0]
     starts, goals = zip(*layout['cargo'])
     start = State(base, ('socket', tip), tuple(index(pads, p) for p in starts))
     return start, tuple(index(pads, p) for p in goals)
@@ -50,14 +52,16 @@ def random_mission(graph, rng):
     for base, targets in graph.steps.items():
         for tip in targets:
             free = [i for i, socket in enumerate(graph.pad_sockets) if socket not in (base, tip)]
-            choices.extend((base, tip, free, n) for n in (2, 3) if len(free) >= 2 * n)
+            if len(free) >= 2:
+                choices.append((base, tip, free))
     if not choices:
         return None
     for _ in range(24):
-        base, tip, free, n = rng.choice(choices)
-        positions = rng.sample(free, 2 * n)
-        start = State(base, ('socket', tip), tuple(positions[:n]))
-        goals = tuple(positions[n:])
+        # one cargo box: a start pad and a goal pad
+        base, tip, free = rng.choice(choices)
+        positions = rng.sample(free, 2)
+        start = State(base, ('socket', tip), (positions[0],))
+        goals = (positions[1],)
         if mission := plan_mission(graph, start, goals):
             return goals, *mission
     return None
@@ -88,7 +92,7 @@ def read_layout(path, module=None):
     module = Module() if module is None else module
     limit = module.half_length / SCALE
     start, cargo = layout.get('start', ()), layout.get('cargo')
-    if not isinstance(cargo, list) or len(cargo) not in (2, 3):
+    if not isinstance(cargo, list) or len(cargo) != 1:
         return None
     groups = (start, layout.get('sockets', ()), layout.get('pads', ()), *cargo)
     if any(not isinstance(group, (list, tuple)) for group in groups):

@@ -16,6 +16,8 @@ class Controller:
         qd_max       joint speed limit [rad/s]: all joints are slowed by the same factor
         w_damp       manipulability below which the damping starts
         lambda_max   damping at manipulability 0
+        null_gain    how fast the null space moves the joints away from their limits [1/s]
+        limit_buffer distance from a limit where that starts [rad]
     """
     # REVIEW(cleanup): docstring above written in the cleanup. Check it.
     # REVIEW(cleanup): left for later (with sim/ and the experiments):
@@ -23,13 +25,16 @@ class Controller:
     #     returns the joint speeds (compute_qdot) and the loop is in the script;
     #   - move_to and follow_joints return True/False, follow returns the lag or None.
 
-    def __init__(self, gain=0.5, dt=0.005, feedforward=True, qd_max=0.5, w_damp=0.04, lambda_max=0.05):
+    def __init__(self, gain=0.5, dt=0.005, feedforward=True, qd_max=0.5, w_damp=0.04, lambda_max=0.05,
+                 null_gain=1.0, limit_buffer=np.radians(30)):
         self.gain = gain                # how fast the error goes to zero (1/s)
         self.dt = dt                    # time of one control step (s)
         self.feedforward = feedforward  # also use the speed of the reference
         self.qd_max = qd_max            # joint speed limit (rad/s)
         self.w_damp = w_damp            # damped least squares: below this manipulability the damping starts,
         self.lambda_max = lambda_max    # and this is the damping at manipulability 0
+        self.null_gain = null_gain      # null space: joints away from their limits (1/s)
+        self.limit_buffer = limit_buffer
         self.monitor = None
 
     def dls(self, J, v):
@@ -47,9 +52,32 @@ class Controller:
             qd = qd * (self.qd_max / fastest)
         return qd
 
+    def away_from_limits(self, arm):
+        """Preferred joint speeds qd0: zero in the middle of the range, growing (null_gain per
+        rad) when a joint is closer than limit_buffer to one of its limits, pointing away from it."""
+        qd0 = np.zeros(arm.n)
+        for i in range(arm.n):
+            to_low = arm.q[i] - arm.qlim[0, i]
+            to_high = arm.qlim[1, i] - arm.q[i]
+            if to_low < self.limit_buffer:
+                qd0[i] = qd0[i] + self.null_gain * (self.limit_buffer - to_low)
+            if to_high < self.limit_buffer:
+                qd0[i] = qd0[i] - self.null_gain * (self.limit_buffer - to_high)
+        return qd0
+
+    def null_space(self, J, qd0):
+        """The part of qd0 that does not move the gripper: (I - J+ J) qd0 (use of the redundancy,
+        7 joints for a 6D task)."""
+        return (np.eye(J.shape[1]) - np.linalg.pinv(J) @ J) @ qd0
+
     def joint_speeds(self, arm, v):
-        """Joint speeds (rad/s) for the gripper speed v."""
-        return self.limit_speed(self.dls(arm.jacobe(arm.q), v))
+        """Joint speeds (rad/s) for the gripper speed v, plus the null space motion away from the
+        joint limits."""
+        J = arm.jacobe(arm.q)
+        qd = self.dls(J, v)
+        if self.null_gain > 0:
+            qd = qd + self.null_space(J, self.away_from_limits(arm))
+        return self.limit_speed(qd)
 
     def move_to(self, env, arm, goal, threshold=0.001, max_time=30.0, observe=None):
         """Go to a fixed goal. True if it arrived, False if max_time ran out."""

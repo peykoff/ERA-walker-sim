@@ -1,4 +1,4 @@
-== E2. Feedforward: one step (fixture 7 -> 12), lambda = 1 1/s, dt = 5 ms
+== E2. Feedforward: one step (s = -3 m -> 0 m), lambda = 1 1/s, dt = 5 ms
                            lag lift   lag approach  latch time   at latch  step time
 feedback only              214.88mm       214.88mm       4.86s    0.995mm      14.0s
 feedback + feedforward       0.05mm         1.58mm       0.00s    0.066mm       9.1s

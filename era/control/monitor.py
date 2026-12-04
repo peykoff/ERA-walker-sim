@@ -25,6 +25,7 @@ class SafetyMonitor:
         self.min_manipulability = np.inf
         self.min_hull_gap = np.inf
         self.samples = 0
+        self.recoveries = 0    # higher waypoints taken when no transfer posture was clear
         self.phase, self.current = None, None
         self.errors = []
 
@@ -50,7 +51,7 @@ class SafetyMonitor:
         margin = 'n/a' if self.min_joint_margin is None else f'{np.degrees(self.min_joint_margin):.2f} deg'
         text = (f'Min hull gap {1000 * self.min_hull_gap / SCALE:.1f} mm'
                 f' | min manipulability {self.min_manipulability:.2e}'
-                f' | joint margin {margin} | {self.samples} samples')
+                f' | joint margin {margin} | {self.recoveries} higher waypoints | {self.samples} samples')
         latches = [error for error in self.errors if error.name == 'latch']
         if latches:
             first = max(error.initial for error in latches)

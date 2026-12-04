@@ -14,7 +14,7 @@ from era.model.station import grasp
 from era.sim.log import LoggedController
 from experiments import save, stand
 
-TARGET = 12    # fixture at s = 0 m, 0 deg
+TARGET = (0.0, 0.0)    # fixture at s = 0 m, on top
 GAIN = 1.0
 
 
@@ -22,12 +22,12 @@ def one_step(feedforward):
     controller = LoggedController(gain=GAIN, feedforward=feedforward)
     env, walker = stand(controller)
     start = env.sim_time
-    latched = walker.reach(grasp(walker.module.fixtures()[TARGET]))
+    latched = walker.reach(grasp(walker.module.fixture(*TARGET)))
     return controller, latched, env.sim_time - start, walker.errors
 
 
 def run():
-    lines = [f'== E2. Feedforward: one step (fixture 7 -> {TARGET}), lambda = {GAIN:g} 1/s, dt = 5 ms']
+    lines = [f'== E2. Feedforward: one step (s = -3 m -> 0 m), lambda = {GAIN:g} 1/s, dt = 5 ms']
     lines.append(f"{'':24s}{'lag lift':>11}{'lag approach':>15}{'latch time':>12}{'at latch':>11}{'step time':>11}")
     runs = {}
     for name, feedforward in (('feedback only', False), ('feedback + feedforward', True)):
