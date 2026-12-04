@@ -1,111 +1,69 @@
-"""Missions on the module: the graph of fixtures and pads, missions read from a JSON file
-or drawn at random, and the route written as text."""
+"""Cargo missions on the module: the graph of fixtures and pads, a mission drawn at random
+(the same seed gives the same mission), and the route written as text."""
 
-from contextlib import suppress
-import json
-from math import inf
+# region AI-generated, outside the course: cargo missions at random
 
-from era.model.arm import SCALE
 from era.task.mission import plan_mission
 from era.task.planner import Planner, State
-from era.model.station import Module
 
-CARGO_SEED = 1    # same random fixtures every time, so that a mission file always gives the same case
+CARGO_SEED = 1    # the fixtures of the cargo missions: always the same, only the box changes
 PADS = ((5.5, -45), (-6, -45), (-2.5, -45), (0.5, -45), (3.5, -45), (-3, 45))
 
 
 def coordinates(s, angle):
+    """(s, angle) rounded, with the angle in [-180, 180): the same point always gives the same pair."""
     return round(s, 6), round((angle + 180) % 360 - 180, 6)
 
 
-def make_graph(layout, module=None):
-    module = Module() if module is None else module
-    points = (*layout.get('pads', PADS), *(p for pair in layout.get('cargo', ()) for p in pair))
-    pads = dict.fromkeys(coordinates(*p) for p in points)
-    sockets = layout.get('sockets')
-    fixtures = module.fixtures(seed=CARGO_SEED) if sockets is None else [module.fixture(*coordinates(*p)) for p in sockets]
-    return Planner(fixtures, module, pads=[module.fixture(*p) for p in pads])
-
-
-def manual_setup(graph, layout):
-    sockets = [coordinates(*graph.module.place(f)) for f in graph.fixtures]
-    pads = [coordinates(*graph.module.place(p)) for p in graph.pads]
-
-    def index(points, p):
-        key = coordinates(*p)
-        return points.index(key) if key in points else -1
-
-    if 'start' in layout:
-        base, tip = (index(sockets, p) for p in layout['start'])
-    else:
-        # the first fixture, with the free gripper on the first one it can reach
-        base, tip = 0, -1
-        if graph.steps.get(0):
-            tip = graph.steps[0][0]
-    starts, goals = zip(*layout['cargo'])
-    start = State(base, ('socket', tip), tuple(index(pads, p) for p in starts))
-    return start, tuple(index(pads, p) for p in goals)
+def make_graph(module):
+    """Planner with the random fixtures of CARGO_SEED (always the same) and the pads PADS."""
+    pads = []
+    for s, angle in PADS:
+        pads.append(module.fixture(s, angle))
+    return Planner(module.fixtures(seed=CARGO_SEED), module, pads=pads)
 
 
 def random_mission(graph, rng):
+    """A box from a random pad to another, with the arm on two random sockets next to each other.
+    Up to 24 tries. Returns (goals, route, result) or None."""
     choices = []
     for base, targets in graph.steps.items():
         for tip in targets:
-            free = [i for i, socket in enumerate(graph.pad_sockets) if socket not in (base, tip)]
+            free = []
+            for i in range(len(graph.pads)):
+                if graph.pad_sockets[i] not in (base, tip):
+                    free.append(i)
             if len(free) >= 2:
                 choices.append((base, tip, free))
     if not choices:
         return None
-    for _ in range(24):
-        # one cargo box: a start pad and a goal pad
+    for attempt in range(24):
         base, tip, free = rng.choice(choices)
-        positions = rng.sample(free, 2)
-        start = State(base, ('socket', tip), (positions[0],))
-        goals = (positions[1],)
-        if mission := plan_mission(graph, start, goals):
-            return goals, *mission
+        start_pad, goal_pad = rng.sample(free, 2)
+        goals = (goal_pad,)
+        mission = plan_mission(graph, State(base, ('socket', tip), (start_pad,)), goals)
+        if mission is not None:
+            return goals, mission[0], mission[1]
     return None
 
 
-def point_text(point):
-    return ','.join(f'{value:g}' for value in coordinates(*point))
+def point_text(module, frame):
+    s, angle = module.place(frame)
+    s, angle = coordinates(s, angle)
+    return f'{s:g},{angle:g}'
 
 
 def route_text(graph, route):
+    """The route as text: the socket of every step, 'pick:box' and 'place:box:pad'."""
     tokens = []
-    for kind, item, *pads in route.actions:
+    for action in route.actions:
+        kind = action[0]
         if kind == 'step':
-            tokens.append(point_text(graph.module.place(graph.fixtures[item])))
+            tokens.append(point_text(graph.module, graph.fixtures[action[1]]))
         elif kind == 'pick':
-            tokens.append(f'pick:{item + 1}')
+            tokens.append(f'pick:{action[1] + 1}')
         else:
-            tokens.append(f'place:{item + 1}:{point_text(graph.module.place(graph.pads[pads[0]]))}')
+            tokens.append(f'place:{action[1] + 1}:{point_text(graph.module, graph.pads[action[2]])}')
     return ' '.join(tokens)
 
-
-def read_layout(path, module=None):
-    layout = None
-    with suppress(OSError, UnicodeError, json.JSONDecodeError):
-        layout = json.loads(path.read_text(encoding='utf-8'))
-    if not isinstance(layout, dict):
-        return None
-    module = Module() if module is None else module
-    limit = module.half_length / SCALE
-    start, cargo = layout.get('start', ()), layout.get('cargo')
-    if not isinstance(cargo, list) or len(cargo) != 1:
-        return None
-    groups = (start, layout.get('sockets', ()), layout.get('pads', ()), *cargo)
-    if any(not isinstance(group, (list, tuple)) for group in groups):
-        return None
-    if ('start' in layout and len(start) != 2) or any(len(pair) != 2 for pair in cargo):
-        return None
-    for group in groups:
-        for p in group:
-            if not isinstance(p, (list, tuple)) or len(p) != 2:
-                return None
-            s, angle = p
-            if type(s) not in (int, float) or type(angle) not in (int, float):
-                return None
-            if not (-limit <= s <= limit and -inf < angle < inf):
-                return None
-    return layout
+# endregion

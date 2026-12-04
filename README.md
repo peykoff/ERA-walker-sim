@@ -38,18 +38,19 @@ end); the free gripper starts on the first fixture that works, beginning with th
 path. It prints the path (the fixtures the base goes through), the number of steps, the time and
 the largest error at the latches, then shows the walk in Swift. If no path exists, it says so.
 
-### `cargo`: the arm moves a cargo box to its goal
+### `cargo`: the arm moves a cargo box from a pad to another
 
 ```bash
-python main.py cargo --random                  # a cargo box from a random pad to another
-python main.py cargo --manual mission.json     # cargo positions and goals from a file (below)
-python main.py cargo --random --headless       # plan and save the map only, no Swift
+python main.py cargo                     # a new mission each time, its seed printed
+python main.py cargo --seed 1            # the same mission again (the one of the report)
+python main.py cargo --seed 1 --headless # plan and save the map only, no Swift
 ```
 
-One of the two options is required. Both print the route, save the maps of the walker and of the
-cargo to `results/routing.png` and then show the mission in Swift (not with `--headless`). The
-fixtures are the random ones of seed 1 (`CARGO_SEED` in `era/task/scenario.py`), so the same
-mission file always gives the same case.
+The seed chooses the pad of the box, its goal pad and the two fixtures where the arm starts. The
+fixtures are always the same (the random ones of `CARGO_SEED = 1` in `era/task/scenario.py`) and
+the pads are `PADS`. It prints the route, saves the maps of the walker and of the cargo to
+`results/routing.png` and then shows the mission in Swift (not with `--headless`); the box is
+drawn with `meshes/payload.glb`.
 
 The walk checks boxes around the arm links against the module hull at each control step.
 The first 30 mm of each gripper are excluded from the hull check to allow latching.
@@ -102,24 +103,6 @@ The station is only drawn: the planner and the controller check only the module,
 pass through the rest of the station, above all near the top (s = -6 m is 0.5 m from
 Zvezda). Avoiding it is the next step (item 35b of TODO.md).
 
-### Manual cargo missions
-
-Both `cargo` modes save the walker and cargo maps to `results/routing.png`.
-Save the example below as `mission.json` in the project directory for manual mode.
-`cargo` holds one `[start, goal]` pair (the box, drawn with `meshes/payload.glb`). Each point is `[s, angle]` in meters and degrees.
-`start` (optional) sets the two starting sockets; without it the base is on the first fixture and
-the free gripper on the first one it can reach. You can also supply `sockets` and `pads` as
-coordinate lists (with `sockets`, those replace the random fixtures).
-Cargo starts and goals are added to the pads automatically.
-
-```json
-{
-  "cargo": [
-    [[5.5, -45], [-2.5, -45]]
-  ]
-}
-```
-
 ## Project structure
 
 Files marked *(placeholder)* are only a **base structure**: they hold a short description of
@@ -133,7 +116,7 @@ ERA-walker-sim/
     model/               the world
       arm.py             EraArm: kinematic chain, inverse kinematics, change of base, SCALE
       station.py         Module: the cylinder, its random fixtures, clearance
-      payload.py         Payload: the cargo boxes
+      payload.py         Payload: the cargo box
     control/             control of the free gripper (course concepts)
       trajectory.py      Phase: references that move in time (quintic time scaling)
       controller.py      Controller: resolved-rate control, damped pseudo-inverse, feedforward
@@ -186,7 +169,11 @@ reference and the state of the arm into joint speeds; `model/` is the robot and 
 - Run every command from this folder: the imports are absolute (`from era.model.arm import EraArm`).
 - Lengths: real meters in the interface (command line, JSON, printed results), Swift units
   inside the code (real meters * `SCALE`, with `SCALE = 0.1`).
-- `# REVIEW(cleanup):` marks code to check again: `grep -rn "REVIEW(cleanup)" .`
+- Code written with AI that is not a topic of the course is marked
+  `# region AI-generated, outside the course: <what>` ... `# endregion` (whole files: scene,
+  plots, planner, missions, walker, monitor, trajectory, log, payload, `main.py`, Blender
+  scripts; parts of `arm.py`, `station.py`, `controller.py`). List them with
+  `grep -rn "region AI-generated" --include=*.py .`
 - `WORKLOG.md` is updated at every working session.
 - Branches: `main` = v1 (first version, with experiments and report), `first-version` = v2
   (this code), `cleanup` = restructure of v2.

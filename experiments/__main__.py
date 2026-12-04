@@ -28,4 +28,5 @@ def main(names):
 
 
 if __name__ == '__main__':
-    raise SystemExit(0 if main(sys.argv[1:]) else 1)
+    if not main(sys.argv[1:]):
+        raise SystemExit(1)

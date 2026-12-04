@@ -1,8 +1,10 @@
 """ERA walker: demo of the walking arm.
 
     python main.py walk  [--seed N] [--headless]
-    python main.py cargo (--random | --manual MISSION.json) [--headless]
+    python main.py cargo [--seed N] [--headless]
 """
+
+# region AI-generated, outside the course: command line and set-up of the walk and cargo missions
 
 import argparse
 from contextlib import suppress
@@ -11,7 +13,7 @@ from random import Random
 
 from era.task.mission import plan_mission, play_mission
 from era.task.planner import Planner, State
-from era.task.scenario import make_graph, manual_setup, random_mission, read_layout, route_text
+from era.task.scenario import make_graph, random_mission, route_text
 from era.model.station import Module
 
 
@@ -62,8 +64,11 @@ def walk(args):
         print('no path that the arm can follow without touching the module')
         return False
     route, stats = mission
-    print('path', [state.base for state in route.states])
-    print(f'{len(route.actions)} steps | {stats.time:.1f} s | max latch error {stats.latch_mm:.3f} mm')
+    bases = []
+    for state in route.states:
+        bases.append(state.base)
+    print('path', bases)
+    print(f'{len(route.actions)} steps | {stats.time:.1f} s')
     print(stats.monitor.summary())
     if not args.headless:
         from era.viz.scene import Scene
@@ -73,24 +78,19 @@ def walk(args):
 
 
 def cargo(args):
-    """Move a cargo box to its goal, save the map in results/routing.png,
-    then show it in Swift."""
-    module = Module()
-    layout = {} if args.random else read_layout(args.manual, module)
-    if layout is None:
-        return False
-
-    graph = make_graph(layout, module)
-    if args.random:
-        planned = random_mission(graph, Random())
-    else:
-        start, goals = manual_setup(graph, layout)
-        mission = plan_mission(graph, start, goals)
-        planned = (goals, *mission) if mission else None
+    """Move a cargo box from a random pad to another, save the map in results/routing.png,
+    then show it in Swift. Without --seed a new case each time, its seed printed to see it again."""
+    seed = args.seed
+    if seed is None:
+        seed = Random().randrange(1000)
+    graph = make_graph(Module())
+    planned = random_mission(graph, Random(seed))
+    print(f'cargo mission (seed {seed})')
     if planned is None:
+        print('no mission that the arm can do')
         return False
-
     goals, route, stats = planned
+
     print('Route', route_text(graph, route))
     print(f'Delivered {len(goals)}/{len(goals)} | {len(route.actions)} actions | {stats.time:.1f} s')
     print(stats.monitor.summary())
@@ -114,17 +114,20 @@ def main():
     walk_parser.add_argument('--seed', type=int, help='seed of the random fixtures (random if not given)')
     walk_parser.add_argument('--headless', action='store_true', help='plan and check only, no Swift')
 
-    cargo_parser = commands.add_parser('cargo', help='move a cargo box', exit_on_error=False)
-    modes = cargo_parser.add_mutually_exclusive_group(required=True)
-    modes.add_argument('--random', action='store_true', help='a cargo box from a random pad to another')
-    modes.add_argument('--manual', type=Path, metavar='MISSION.json', help='load the cargo position and goal')
+    cargo_parser = commands.add_parser('cargo', help='move a cargo box from a pad to another', exit_on_error=False)
+    cargo_parser.add_argument('--seed', type=int, help='seed of the mission (random if not given)')
     cargo_parser.add_argument('--headless', action='store_true', help='plan and save the map only, no Swift')
 
     args = read_args(parser)
     if args is None:
         return False
-    return walk(args) if args.command == 'walk' else cargo(args)
+    if args.command == 'walk':
+        return walk(args)
+    return cargo(args)
 
 
 if __name__ == '__main__':
-    raise SystemExit(0 if main() else 1)
+    if not main():
+        raise SystemExit(1)
+
+# endregion

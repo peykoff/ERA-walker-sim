@@ -25,6 +25,8 @@ What it does:
    handrails, antennas), which would float around or inside our module.
 """
 
+# region AI-generated, outside the course: ISS model for Swift, converted in Blender
+
 import os
 import sys
 
@@ -290,3 +292,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+# endregion

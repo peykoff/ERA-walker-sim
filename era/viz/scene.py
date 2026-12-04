@@ -1,3 +1,5 @@
+# region AI-generated, outside the course: Swift scene: lights, camera, 3D meshes, ISS, fixtures, pads
+
 import numpy as np
 import spatialgeometry as sg
 import swift
@@ -19,7 +21,6 @@ class Scene:
     """Swift with the module, its fixtures (the goal one in green) and the arm."""
 
     def __init__(self, module, fixtures, goal_index=None, pads=(), goals=()):
-        # region 3D meshes (vibe-coded)
         # Lights on the side of the camera (the default ones of Swift light the other side)
         center = module.frame.t
         lights = [
@@ -28,7 +29,6 @@ class Scene:
             swift.DirectionalLight(position=on_module(module, [-0.8, 1.2, -0.35]), target=center,
                                    cast_shadow=False),
         ]
-        # endregion
 
         self.env = swift.Swift()
         self.env.launch(realtime=True, lights=lights)
@@ -36,14 +36,12 @@ class Scene:
         # of it, on the side of its top, a little above its middle (the module stands up)
         self.env.set_camera_pose(center + [1.1, 1.6, 0.25], center + [0.3, 0.0, -0.05])
 
-        # region 3D meshes (vibe-coded with AI, outside the course)
         self.env.add(mesh('module', module.frame))
         # The International Space Station (meshes/iss.glb, made by blender/build_iss_igoal.py from
         # a NASA model) without Nauka, already in the frame of the module: the module is in the
         # place of Nauka, from the nadir port of Zvezda (top) to Prichal (bottom, to the Earth)
         if (MESH_DIR / 'iss.glb').exists():
             self.env.add(mesh('iss', module.frame))
-        # endregion
 
         for i in range(len(fixtures)):
             color = ORANGE
@@ -53,16 +51,18 @@ class Scene:
                                      color=color))
 
         for i, pad in enumerate(pads):
-            color = COLORS[goals.index(i)] if i in goals else (0.55, 0.56, 0.58, 1.0)
+            color = (0.55, 0.56, 0.58, 1.0)    # grey, the goal pads in the color of their box
+            if i in goals:
+                color = COLORS[goals.index(i)]
             self.env.add(sg.Cuboid(scale=[0.8 * SCALE, 0.8 * SCALE, 0.035 * SCALE], pose=pad, color=color))
 
     def add_arm(self, arm):
         """Draw the arm (and the gripper of its base)."""
         self.env.add(arm)
-        # region 3D meshes (vibe-coded with AI, outside the course)
         self.env.add(arm.base_gripper())
-        # endregion
 
     def hold(self):
         """Keep the window open."""
         self.env.hold()
+
+# endregion

@@ -104,9 +104,9 @@ now every joint stays inside its range; seed 8 needs the higher waypoint 3 times
 
 ## Slide 8 — Demo (keep the video of the current deck, or replace it with the new recording) · 1:15
 Title: Demo: a walk and a cargo mission in Swift
-[IMAGE/VIDEO: new screen recording of `python main.py cargo --manual report/mission.json`]
-One caption line: the module in the place of Nauka on a NASA model of the ISS; 1 box, 4 actions,
-57.1 s of simulated time
+[IMAGE/VIDEO: new screen recording of `python main.py cargo --seed 1`]
+One caption line: the module in the place of Nauka on a NASA model of the ISS; 1 box, 4 actions
+(2 steps, pick, place), 50.4 s of simulated time
 - Notes: "Here the arm walks to the box, picks it up and places it on its goal pad. Watch the four phases of every action and the base
   swaps." (Talk over the video; cut it to about one minute.)
 
@@ -118,11 +118,11 @@ Table:
 | Walk, seed 3 | 2 | 21.7 s | 0.18 mm | 30 mm | 19.7° | 0 |
 | Walk, seed 5 | 3 | 44.7 s | 0.21 mm | 30 mm | 28.3° | 1 |
 | Walk, seed 8 | 5 | 88.9 s | 0.58 mm | 30 mm | 11.1° | 3 |
-| Cargo, 1 box | 4 | 57.1 s | 0.56 mm | 20 mm | 12.0° | 1 |
+| Cargo, seed 1 | 4 | 50.4 s | 0.21 mm | 30 mm | 2.4° | 1 |
 Callout: every latch below 1 mm · never touches the module · always inside the joint limits
 Small note: times are simulated time
 - Notes: "All latches are below the one-millimetre target, the arm never touches the module,
-  and the joints stay inside their limits. Seed 1 is the closest to a limit: 3.3 degrees, but
+  and the joints stay inside their limits. The cargo mission is the closest to a limit: 2.4 degrees, but
   still inside."
 
 ## Slide 10 — Plot analysis: gain and feedforward · 0:50

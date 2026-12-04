@@ -1,3 +1,5 @@
+# region AI-generated, outside the course: the walker: step, pick, place, clearance checks, recovery
+
 import numpy as np
 import spatialmath as sm
 
@@ -10,21 +12,22 @@ from era.control.trajectory import Phase
 
 class Walker:
     def __init__(self, env, arm, module, controller, lift_height=0.5, latch_threshold=0.0001):
-        self.env, self.arm, self.module, self.controller = env, arm, module, controller
+        self.env = env
+        self.arm = arm
+        self.module = module
+        self.controller = controller
         self.lift_height = lift_height * SCALE
         self.latch_threshold = latch_threshold
         self.cargo = []
         self.held = None
-        self.obstacles = []
-        self.errors = []
-        self.min_gap = np.inf
+        self.obstacles = []    # (center, rotation) of the parked cargo boxes
         self.monitor = SafetyMonitor(arm)
         self.controller.monitor = self.monitor
 
     def stand_on(self, base_fixture, free_fixture):
         self.arm.base = base_fixture
         self.set_obstacles()
-        for seed in self.module.posture_seeds(self.arm):
+        for seed in self.arm.seeds():
             q = self.arm.posture(grasp(free_fixture), seed)
             if q is not None:
                 hull, gap = self.clearances(q)
@@ -35,27 +38,34 @@ class Walker:
         return False
 
     def set_obstacles(self, exclude=None):
-        self.obstacles = [(box.pose.t + box.pose.R[:, 2] * HEIGHT / 2, box.pose.R)
-                          for i, box in enumerate(self.cargo) if i != exclude]
+        """The cargo boxes on their pads are obstacles, all but `exclude` (the one to pick)."""
+        self.obstacles = []
+        for i in range(len(self.cargo)):
+            if i != exclude:
+                pose = self.cargo[i].pose
+                self.obstacles.append((pose.t + pose.R[:, 2] * HEIGHT / 2, pose.R))
 
     def box_gap(self, points):
-        return min(((np.abs((points - center) @ rotation) - SIZE / 2).max(axis=1).min()
-                    for center, rotation in self.obstacles), default=np.inf)
+        """Signed distance of the closest point from the parked cargo boxes (inf if none)."""
+        gap = np.inf
+        for center, rotation in self.obstacles:
+            outside = np.abs((points - center) @ rotation) - SIZE / 2
+            gap = min(gap, outside.max(axis=1).min())
+        return gap
 
     def carried_pose(self, q):
         return grasp(self.arm.fkine(q)) * sm.SE3.Tz(-HEIGHT)
 
-    def clearance(self, q):
-        return min(self.clearances(q))
-
     def clearances(self, q):
-        hull = self.module.arm_hull_clearance(self.arm, q)
-        gap = self.module.arm_obstacle_clearance(self.arm, q)
+        """(hull, gap): distance of the arm from the module, and of the arm and the carried box
+        from everything else (parked boxes; the carried box also from the module)."""
+        hull = self.module.arm_clearance(self.arm, q)
+        gap = np.inf
         if self.obstacles:
-            gap = min(gap, self.box_gap(self.arm.body_points(q)))
+            # points on the axis of the arm: minus the thickness of the links
+            gap = self.box_gap(self.arm.body_points(q)) - self.arm.link_radius
         if self.held is not None:
-            box = self.cargo[self.held]
-            carried = box.points(self.carried_pose(q))
+            carried = self.cargo[self.held].points(self.carried_pose(q))
             gap = min(gap, self.module.clearance(carried), self.box_gap(carried))
         return hull, gap
 
@@ -67,28 +77,41 @@ class Walker:
             self.cargo[self.held].move(self.carried_pose(self.arm.q))
         hull, gap = self.clearances(self.arm.q)
         self.monitor.sample(self.arm, hull)
-        self.min_gap = min(self.min_gap, hull, gap)
         # safe stop: the motion ends on contact or on a joint out of its limits
         return self.clear(hull, gap) and self.arm.within_limits(self.arm.q)
 
     def transfer_posture(self, goal, above):
+        """Posture with the free gripper on `above`, reached from the current one along a straight
+        line in joint space that touches nothing; None if there is none.
+
+        Seeds: the current posture and the arm's seeds. Among the clear postures, first those
+        that stay at least 0.3 m from everything, then the smallest motion of the joints."""
         q0 = self.arm.q.copy()
-        candidates = []
-        for seed in (q0, *self.module.posture_seeds(self.arm)):
+        seeds = [q0]
+        for seed in self.arm.seeds():
+            seeds.append(seed)
+        best = None
+        best_key = None
+        for seed in seeds:
             q_on = self.arm.posture(goal, seed)
-            q = self.arm.posture(above, seed if q_on is None else q_on)
+            if q_on is not None:
+                seed = q_on
+            q = self.arm.posture(above, seed)
             if q is None:
                 continue
             q = self.arm.closest_within_limits(q, q0)
             if q is None:
                 continue
-            samples = [self.clearances(q0 + u * (q - q0)) for u in np.linspace(0, 1, 25)]
-            hull, gap = np.min(samples, axis=0)
+            hull, gap = np.inf, np.inf
+            for u in np.linspace(0, 1, 25):
+                hull_u, gap_u = self.clearances(q0 + u * (q - q0))
+                hull = min(hull, hull_u)
+                gap = min(gap, gap_u)
             if self.clear(hull, gap):
-                candidates.append((min(hull, gap) < 0.3 * SCALE, np.max(np.abs(q - q0)), q))
-        if not candidates:
-            return None
-        return min(candidates, key=lambda candidate: candidate[:2])[2]
+                key = (min(hull, gap) < 0.3 * SCALE, np.max(np.abs(q - q0)))
+                if best is None or key < best_key:
+                    best, best_key = q, key
+        return best
 
     def surface_pose(self, pose):
         s, angle = self.module.place(pose)
@@ -117,16 +140,15 @@ class Walker:
             approach = Phase('approach', self.module, (s2, a2, h2 + height), (s2, a2, h2))
             if self.controller.follow(self.env, self.arm, approach, self.observe) is None:
                 return False
-            if not self.controller.move_to(self.env, self.arm, goal, threshold=self.latch_threshold,
-                                           observe=self.observe):
-                return False
-            self.errors.append(np.linalg.norm(self.arm.fkine(self.arm.q).t - goal.t) / SCALE)
-            return True
+            return self.controller.move_to(self.env, self.arm, goal, threshold=self.latch_threshold,
+                                           observe=self.observe)
         finally:
             self.arm.qd = np.zeros(self.arm.n)
 
     def perform(self, action, planner):
-        kind, item, *pad = action
+        """Do one action of the planner: ('step', fixture), ('pick', box) or ('place', box, pad)."""
+        kind = action[0]
+        item = action[1]
         if kind == 'step':
             if self.held is not None:
                 return False
@@ -146,7 +168,7 @@ class Walker:
         elif kind == 'place':
             if self.held != item:
                 return False
-            target = planner.pads[pad[0]]
+            target = planner.pads[action[2]]
             self.set_obstacles(item)
             if not self.reach(cargo_grasp(target)):
                 return False
@@ -157,3 +179,5 @@ class Walker:
         else:
             return False
         return True
+
+# endregion

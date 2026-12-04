@@ -224,3 +224,33 @@ Experiments 21-27 of `TODO.md` are the same 7 experiments of v1; only 28 (whole 
 - E3 runs without the null space, to isolate the damping (same numbers as before).
 - `cargo` moves one box, drawn with `meshes/payload.glb` from v1 instead of a plain cuboid.
 
+## 2026-12-04: Code review (simplicity, readability)
+
+- Parked cargo: the distance from the axis of the arm now subtracts `EraArm.link_radius`
+  (0.66 m, from LINK_BOUNDS), so a link cannot pass through the box unseen.
+- Removed the Nauka leftovers (obstacle stubs, hull of variable radius), dead code
+  (`Planner.route`, `Walker.clearance`, `Walker.min_gap`), stale REVIEW comments.
+- One latch error (the monitor), `manipulability()` in one place, `arm.wrist`/`arm.span` in the
+  planner, `EraArm.seeds()` instead of `Module.posture_seeds`, messages for a bad mission file.
+- Style rules: 0 list comprehensions, lambdas, inline ternaries, star-unpacking or `:=` left
+  (there were 100). The loops are longer than the one-liners: the code grew.
+- Same numbers as before: walks of seeds 1, 3, 5, 8, the manual cargo mission, experiments E1-E4.
+
+## 2026-12-04: AI-generated code marked
+
+- Every part written with AI that is not a topic of the course (checked against the lecture notes
+  2-8) is inside `# region AI-generated, outside the course: <what>` ... `# endregion`.
+- Course (not marked): homogeneous transforms, forward kinematics, numerical inverse kinematics
+  (`ikine_LM`), Jacobian, resolved-rate control (open and closed loop, feedforward), damped
+  inverse, pseudo-inverse with the null space projector, joint limits, `Env` with noise.
+- Outside the course (marked): 3D meshes and Swift scene, ISS and Blender, maps, planner (graph,
+  BFS), missions and JSON files, walker, change of base, clearance checks, random fixtures,
+  safety monitor and manipulability, damping scheduled on the manipulability, quintic profile,
+  cargo box, logs, command line.
+
+## 2026-12-04: Cargo by seed
+
+- Removed the JSON mission files (`--manual`, `read_layout` and its checks): `cargo [--seed N]`
+  draws the box pad, the goal pad and the start of the arm; the same seed gives the same mission.
+- Seed 1 (report and demo): 2 steps, pick, place, 50.4 s, latch 0.21 mm, 1 higher waypoint.
+

@@ -42,4 +42,3 @@ singularities, joint speed limits, redundancy and null space projection.
 ## Open points
 - the loops (`env.step`) are inside the controller; in the course the controller only
   returns the joint speeds and the loop is in the script
-- `REVIEW(cleanup)` flags in `trajectory.py` and `controller.py`

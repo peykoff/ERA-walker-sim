@@ -5,9 +5,12 @@ also writes, after every step: time, name of the phase, distance of the gripper 
 reference (real mm), largest joint speed asked before the speed limit, manipulability.
 """
 
+# region AI-generated, outside the course: log of the runs for the experiments
+
 import numpy as np
 
 from era.control.controller import Controller
+from era.control.monitor import manipulability
 from era.model.arm import SCALE
 
 FIELDS = ('t', 'phase', 'error_mm', 'qd_asked', 'manipulability')
@@ -25,7 +28,7 @@ class LoggedController(Controller):
     def dls(self, J, v):
         qd = super().dls(J, v)
         self.qd_asked = float(np.max(np.abs(qd)))
-        self.manipulability = float(np.sqrt(abs(np.linalg.det(J @ J.T))))
+        self.manipulability = manipulability(J)
         return qd
 
     def logged(self, env, arm, name, reference, observe):
@@ -62,3 +65,5 @@ class LoggedController(Controller):
             if phase is None or name == phase:
                 values.append(value)
         return np.array(values)
+
+# endregion

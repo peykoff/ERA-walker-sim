@@ -1,3 +1,5 @@
+# region AI-generated, outside the course: cargo box
+
 from itertools import product
 
 import numpy as np
@@ -22,11 +24,9 @@ class Payload:
         self.shape = None
 
     def add(self, env):
-        # region 3D meshes (vibe-coded with AI, outside the course)
         # meshes/payload.glb (from v1): a box of SIZE with its frame on the bottom face and a
         # fixture on top, where the gripper takes it
         self.shape = mesh('payload', self.pose)
-        # endregion
         env.add(self.shape)
 
     def move(self, pose):
@@ -35,5 +35,8 @@ class Payload:
             self.shape.T = pose
 
     def points(self, pose=None):
-        pose = self.pose if pose is None else pose
+        if pose is None:
+            pose = self.pose
         return POINTS @ pose.R.T + pose.t
+
+# endregion

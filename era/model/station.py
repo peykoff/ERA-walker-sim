@@ -8,11 +8,9 @@ FIXTURE_SIZE = 0.3    # radius of a fixture [m]
 
 def grasp(f):
     """Pose of the free gripper latched on fixture f, facing it."""
-    # Half a turn about y, as in EraArm.swap_base: after the swap the base frame is the fixture frame
-    
-    # REVIEW(cleanup): misleading comment below, pi is the half turn that makes the gripper face
-    # the fixture, not an angle of approach. Rewrite or remove it.
-    return f * sm.SE3.Ry(np.pi) #angle of approach to the target (radiants)
+    # Half a turn about y, so that the gripper faces the fixture; the same half turn as in
+    # EraArm.swap_base: after the swap the base frame is the fixture frame
+    return f * sm.SE3.Ry(np.pi)
 
 
 def distance(f1, f2):
@@ -32,8 +30,6 @@ class Module:
 
         self.radius = radius * SCALE    # radius of the module (2.1 m real)
         self.half_length = length / 2 * SCALE    # from the middle to one end (6.5 m real)
-        self.hull_axis = np.array([-self.half_length, self.half_length])
-        self.hull_radii = np.array([self.radius, self.radius])
         # center `height` above the floor of Swift: high, so that the floor is farther than the
         # camera can see (10 m) and the station floats, as in space; a quarter turn about y
         # takes its axis (x) down (-z) and its top (+z) towards +x
@@ -64,6 +60,7 @@ class Module:
         """Pose of the free gripper `height` above the module at (s, angle_deg), facing the module."""
         return self.fixture(s, angle_deg) * sm.SE3(0, 0, height) * sm.SE3.Ry(np.pi)
 
+    # region AI-generated, outside the course: distance of points and of the arm from the module
     def clearance(self, points):
         """Signed distance (Swift units) of the closest point from the module.
 
@@ -76,32 +73,22 @@ class Module:
         outside = np.hypot(np.maximum(dx, 0), np.maximum(dr, 0))
         return float((outside + np.minimum(np.maximum(dx, dr), 0)).min())
 
-    def obstacle_clearance(self, points):
-        return np.inf
-
-    def arm_hull_clearance(self, arm, q):
-        boxes = self.local(arm.body_boxes(q))
-        x, radial = boxes[:, :, 0], boxes[:, :, 1:]
-        low, high = self.hull_axis[:-1], self.hull_axis[1:]
-        slopes = np.diff(self.hull_radii) / (high - low)
-        offsets = self.hull_radii[:-1] - slopes * low
-        cap = np.maximum(x.min(axis=1)[:, None] - high, low - x.max(axis=1)[:, None])
-        direction = radial.mean(axis=1)
-        direction /= np.maximum(np.linalg.norm(direction, axis=1, keepdims=True), 1e-12)
-        projection = (radial * direction[:, None, :]).sum(axis=-1)
-        side = (projection[:, :, None] - x[:, :, None] * slopes - offsets).min(axis=1)
-        side /= np.hypot(1, slopes)
-        return float(np.maximum(cap, side).min())
-
-    def arm_obstacle_clearance(self, arm, q):
-        return np.inf
-
     def arm_clearance(self, arm, q):
-        return min(self.arm_hull_clearance(arm, q), self.arm_obstacle_clearance(arm, q))
+        """Distance (Swift units) of the arm from the module: of the closest box around a part
+        of the arm. A box is clear if it is past one end of the module, or if all its corners
+        are farther than the radius from the axis, measured towards the middle of the box."""
+        boxes = self.local(arm.body_boxes(q))
+        x = boxes[:, :, 0]
+        radial = boxes[:, :, 1:]
+        past_end = np.maximum(x.min(axis=1) - self.half_length, -self.half_length - x.max(axis=1))
+        direction = radial.mean(axis=1)
+        direction = direction / np.maximum(np.linalg.norm(direction, axis=1, keepdims=True), 1e-12)
+        outward = (radial * direction[:, None, :]).sum(axis=-1)
+        side = outward.min(axis=1) - self.radius
+        return float(np.maximum(past_end, side).min())
+    # endregion
 
-    def posture_seeds(self, arm):
-        return arm.qr, -arm.qr
-
+    # region AI-generated, outside the course: fixtures at random on the module
     def random_fixture(self, rng, low, high, placed, min_gap):
         """A fixture at random between s = low and high [m], anywhere around the module and at
         least min_gap meters from the fixtures already placed; None if there is no room."""
@@ -145,3 +132,4 @@ class Module:
         # the start first, the goal last
         fixtures.append(fixtures.pop(1))
         return fixtures
+    # endregion

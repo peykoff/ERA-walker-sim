@@ -7,6 +7,9 @@ import spatialmath as sm
 from roboticstoolbox import ET
 
 SCALE = 0.1 # swift scale
+
+# region AI-generated, outside the course: boxes around the parts of the arm, for the clearance checks
+# [m], in the frame of each 3D part: (low corner, high corner)
 LINK_BOUNDS = {
     'gripper': (
         ((-.51, -.34, .03), (.26, .34, .17)),
@@ -22,7 +25,9 @@ LINK_BOUNDS = {
     ),
     'elbow': (((-.15, -.21, -.21), (.15, .21, .21)),),
 }
-BOX_CORNERS = np.array(list(np.ndindex(2, 2, 2)))
+# the 8 corners of a box, as 0/1 along x, y and z
+BOX_CORNERS = np.array([[0, 0, 0], [0, 0, 1], [0, 1, 0], [0, 1, 1], [1, 0, 0], [1, 0, 1], [1, 1, 0], [1, 1, 1]])
+# endregion
 
 # Joint limits [deg]: our assumption, the real ones of ERA are not public. The same for the two
 # halves of the arm and symmetric about 0, so that they still hold after a change of base
@@ -37,7 +42,7 @@ LOWER_LIMITS = np.radians([-ROLL, -YAW, -PITCH, 180.0 - ELBOW_OPEN, -PITCH, -YAW
 UPPER_LIMITS = np.radians([ROLL, YAW, PITCH, 180.0 - ELBOW_FOLDED, PITCH, YAW, ROLL])
 
 
-# region 3D meshes (vibe-coded with AI, outside the course)
+# region AI-generated, outside the course: 3D meshes
 
 MESH_DIR = Path(__file__).resolve().parent.parent.parent / "meshes"
 
@@ -72,7 +77,7 @@ class EraArm(rtb.Robot):
 
         super().__init__(ets, name="ERA")
 
-        # region 3D meshes (vibe-coded with AI, outside the course)
+        # region AI-generated, outside the course: 3D meshes
         
         # Link i starts at joint i, so it carries the part that goes from joint i to the next
         # joint. The second half of the arm reuses the parts of the first half: turned by half
@@ -93,16 +98,24 @@ class EraArm(rtb.Robot):
         self.base_mesh = None
         # endregion
 
+        # region AI-generated, outside the course: boxes around the parts of the arm
+        # Boxes around the parts of the arm, for the clearance from the module: (frame, part,
+        # transform) with frame 0 the base gripper and frame i the end of link i
         parts = [(0, 'gripper', np.eye(4))]
-        parts.extend((i, Path(shape.filename).stem, shape.T)
-                     for i, link in enumerate(self.links, 1) for shape in link.geometry)
-        self.box_frames, self.box_points = [], []
+        for i in range(self.n):
+            for shape in self.links[i].geometry:
+                parts.append((i + 1, Path(shape.filename).stem, shape.T))
+        self.box_frames = []
+        self.box_points = []
         for frame, part, transform in parts:
             for low, high in LINK_BOUNDS[part]:
                 corners = (low + BOX_CORNERS * (np.subtract(high, low))) * SCALE
                 self.box_frames.append(frame)
                 self.box_points.append(corners @ transform[:3, :3].T + transform[:3, 3])
         self.box_points = np.array(self.box_points)
+        # thickness of the arm: farthest corner of a box from the axis of its link (z)
+        self.link_radius = float(np.max(np.hypot(self.box_points[:, :, 0], self.box_points[:, :, 1])))
+        # endregion
 
         # Start posture: the arm stays in the vertical plane along the module (rolls at +90 and
         # -90 deg, yaws at 0), elbow bent, free gripper about 4 m above the module and facing it
@@ -115,6 +128,11 @@ class EraArm(rtb.Robot):
         """True if every joint of q is inside its limits."""
         return bool(np.all(q >= self.qlim[0]) and np.all(q <= self.qlim[1]))
 
+    def seeds(self):
+        """Start postures for the inverse kinematics: qr and the opposite one."""
+        return self.qr, -self.qr
+
+    # region AI-generated, outside the course: inverse-kinematics solutions moved inside the joint limits
     def elbow_up(self, q):
         """The same pose of the free gripper with the elbow bent the positive way (the only one
         within its limits). The arm turned by half a turn about the axis of every link:
@@ -141,6 +159,7 @@ class EraArm(rtb.Robot):
                 return None
             result[i] = best
         return result
+    # endregion
 
     def posture(self, goal, seed=None):
         """Joint angles that put the free gripper on `goal` (world frame), or None.
@@ -157,22 +176,29 @@ class EraArm(rtb.Robot):
             return None
         return self.closest_within_limits(result.q, seed)
 
+    # region AI-generated, outside the course: points and boxes of the arm, for the clearance checks
     def body_points(self, q, trim=0.6 * SCALE):
-        """45 centreline samples for checking boxes around the module and parked cargo.
+        """45 points on the axis of the arm in posture q, for the distance from the parked cargo
+        (the thickness of the links is `link_radius`).
 
         The first and last `trim` of the arm are left out: there the grippers touch
-        the fixtures by design. The points are on the axis: the thickness of the
-        links is not taken into account.
+        the fixtures by design.
         """
-        joints = np.array([frame.t for frame in self.fkine_all(q)])
+        joints = self.fkine_all(q).t
         arc = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(joints, axis=0), axis=1))]
         samples = np.linspace(trim, arc[-1] - trim, 45)
-        return np.column_stack([np.interp(samples, arc, axis) for axis in joints.T])
+        points = np.zeros((45, 3))
+        for axis in range(3):
+            points[:, axis] = np.interp(samples, arc, joints[:, axis])
+        return points
 
     def body_boxes(self, q):
+        """Corners of the boxes around the parts of the arm in posture q (Swift frame)."""
         frames = np.asarray(self.fkine_all(q).A)[self.box_frames]
         return self.box_points @ frames[:, :3, :3].transpose(0, 2, 1) + frames[:, None, :3, 3]
+    # endregion
 
+    # region AI-generated, outside the course: change of base (the idea of the project)
     def swap_base(self, fixture):
         """Change of base: the free gripper, latched on `fixture`, becomes the base.
 
@@ -190,14 +216,11 @@ class EraArm(rtb.Robot):
         self.q = np.array([q[6], -q[5], q[4], q[3], q[2], -q[1], q[0]])
         self.qd = np.zeros(self.n)
         self.base = fixture
-
-        # region 3D meshes (vibe-coded with AI, outside the course)
-
         if self.base_mesh is not None:
             self.base_mesh.T = fixture    # the base gripper is drawn on the new base
-        # endregion
+    # endregion
 
-    # region 3D meshes (vibe-coded with AI, outside the course)
+    # region AI-generated, outside the course: 3D meshes
 
     def base_gripper(self):
         """The gripper that holds the base fixture, as a 3D part to add to Swift."""

@@ -17,16 +17,16 @@ from era.sim.env import Env
 from era.task.walker import Walker
 
 RESULTS = Path(__file__).resolve().parent.parent / 'results'
-# fixtures (s [m], angle [deg]): base at s = -6 m, free gripper at s = -3 m, both on top
-BASE, FREE = (-6.0, 0.0), (-3.0, 0.0)
+# fixtures on top of the module (angle 0): base at s = -6 m, free gripper at s = -3 m
+BASE_S, FREE_S = -6.0, -3.0
 
 
 def stand(controller, noise=0.0, seed=0):
-    """Environment and walker: base on fixture BASE, free gripper latched on fixture FREE."""
+    """Environment and walker: base on fixture BASE_S, free gripper latched on fixture FREE_S."""
     env = Env(noise, seed)
     module = Module()
-    base = module.fixture(*BASE)
-    free = module.fixture(*FREE)
+    base = module.fixture(BASE_S, 0.0)
+    free = module.fixture(FREE_S, 0.0)
     walker = Walker(env, EraArm(), module, controller)
     if not walker.stand_on(base, free):
         raise RuntimeError('the arm cannot stand on the start fixtures')

@@ -29,6 +29,8 @@ them. The roll joint turns about z, so the two parts can meet anywhere along z: 
 end effector goes above the roll joint (up to EE_TOP), as on the real arm.
 """
 
+# region AI-generated, outside the course: 3D meshes of the arm, built in Blender
+
 import math
 import os
 import sys
@@ -444,3 +446,5 @@ def main():
 
 
 main()
+
+# endregion

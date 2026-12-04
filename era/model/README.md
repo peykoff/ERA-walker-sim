@@ -65,6 +65,6 @@ inverse kinematics, redundancy.
 
 ## Open points
 - the joint limits are an assumption, not the values of the real ERA
-- the hull check uses boxes around the links. The station obstacle and cargo checks use
-  centreline samples of the arm
-- `REVIEW(cleanup)` flags in `station.py`
+- the distance from the module uses boxes around the parts of the arm; the distance from the
+  parked cargo uses points on the axis of the arm minus `link_radius` (0.66 m, the farthest
+  corner of a box from the axis), so it is on the safe side

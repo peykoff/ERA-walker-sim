@@ -1,3 +1,5 @@
+# region AI-generated, outside the course: quintic time scaling and moving references on the module
+
 import numpy as np
 
 from era.model.arm import SCALE
@@ -8,15 +10,11 @@ def smooth(tau):
     return 10 * tau**3 - 15 * tau**4 + 6 * tau**5
 
 
-# REVIEW(cleanup): added in the cleanup, not used yet (meant for controller.follow_joints,
-# which writes 30 * u**2 * (1 - u)**2 by hand). Check it.
 def smooth_rate(tau):
     """Derivative of smooth() with respect to tau. Its maximum is 1.875, at tau = 0.5."""
     return 30 * tau**2 * (1 - tau)**2
 
 
-# REVIEW(cleanup): added in the cleanup, not used yet (controller.follow_joints writes 1.875
-# by hand). Check it.
 # Peak speed of a quintic motion divided by its average speed (max of smooth_rate)
 PEAK = 1.875
 
@@ -28,11 +26,9 @@ class Phase:
     when s and angle stay the same (lift and approach), otherwise it is an arc around
     the module. `speed` is the average speed in real m/s; the peak is PEAK times higher.
     """
-    # REVIEW(cleanup): docstring above written in the cleanup. Check it.
 
     def __init__(self, name, module, start, end, speed=0.5, min_duration=3.0):
-        # REVIEW(cleanup): comment added in the cleanup. Check it.
-        self.name = name    # 'lift' or 'approach': not used yet, useful to label logs and plots
+        self.name = name    # 'lift' or 'approach': labels the monitor and the logs
         self.module = module
         self.start = start
         self.end = end
@@ -56,3 +52,5 @@ class Phase:
         """Pose of the reference at time t."""
         tau = min(max(t / self.duration, 0.0), 1.0)
         return self.pose(smooth(tau))
+
+# endregion

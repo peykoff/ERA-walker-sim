@@ -14,7 +14,7 @@ from era.model.station import grasp
 from era.sim.log import LoggedController
 from experiments import save, stand
 
-TARGET = (0.0, 0.0)    # fixture at s = 0 m, on top
+TARGET_S, TARGET_ANGLE = 0.0, 0.0    # fixture at s = 0 m, on top
 GAIN = 1.0
 
 
@@ -22,8 +22,8 @@ def one_step(feedforward):
     controller = LoggedController(gain=GAIN, feedforward=feedforward)
     env, walker = stand(controller)
     start = env.sim_time
-    latched = walker.reach(grasp(walker.module.fixture(*TARGET)))
-    return controller, latched, env.sim_time - start, walker.errors
+    latched = walker.reach(grasp(walker.module.fixture(TARGET_S, TARGET_ANGLE)))
+    return controller, latched, env.sim_time - start, walker.monitor.latch_errors()
 
 
 def run():
@@ -36,7 +36,7 @@ def run():
         latch_time = len(controller.array('t', 'latch')) * controller.dt
         at_latch = 'failed'
         if latched:
-            at_latch = f'{1000 * errors[-1]:.3f}mm'    # walker.errors are in real meters
+            at_latch = f'{errors[-1]:.3f}mm'
         lines.append(f"{name:24s}{controller.array('error_mm', 'lift').max():>9.2f}mm"
                      f"{controller.array('error_mm', 'approach').max():>13.2f}mm"
                      f"{latch_time:>11.2f}s{at_latch:>11}{duration:>10.1f}s")

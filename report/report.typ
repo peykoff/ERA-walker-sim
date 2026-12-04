@@ -61,14 +61,14 @@ and the search starts again.
 
 = 3. Demo
 `python main.py walk` draws 6--10 fixtures at random around the module and walks from one end to
-the other; `python main.py cargo --random` moves a box between two pads; both play in Swift, on a NASA
+the other; `python main.py cargo` moves a box from a random pad to another; both play in Swift, on a NASA
 model of the ISS with the module in the place of Nauka (@scene).
 
 #grid(columns: (0.62fr, 1.38fr), gutter: 8pt,
   [#figure(image("figures/iss_swift.jpg", width: 100%),
     caption: [Swift: the module in the place of Nauka.]) <scene>],
   [#figure(image("/results/routing.png", width: 100%),
-    caption: [Cargo mission (`report/mission.json`): route of the base (left) and of the box
+    caption: [Cargo mission (`cargo --seed 1`): route of the base (left) and of the box
     (right) on the unrolled module.]) <map>])
 
 #figure(
@@ -79,7 +79,7 @@ model of the ISS with the module in the place of Nauka (@scene).
     [Walk, seed 3 (10 fixtures)], [2], [21.7 s], [0.18 mm], [30 mm], [19.7°], [0],
     [Walk, seed 5 (9 fixtures)], [3], [44.7 s], [0.21 mm], [30 mm], [28.3°], [1],
     [Walk, seed 8 (9 fixtures)], [5], [88.9 s], [0.58 mm], [30 mm], [11.1°], [3],
-    [Cargo, 1 box (@map)], [4], [57.1 s], [0.56 mm], [20 mm], [12.0°], [1]),
+    [Cargo, seed 1 (@map)], [4], [50.4 s], [0.21 mm], [30 mm], [2.4°], [1]),
   caption: [Missions (simulated time). Latch error: largest final position error of the latches.
   Clearance: boxes around the links from the module (the faces of the grippers are excluded).
   Higher wp.: higher waypoints taken because no transfer posture was clear.],
@@ -118,7 +118,7 @@ model of the ISS with the module in the place of Nauka (@scene).
 
 = 5. Conclusion
 The arm walks and moves cargo on the module with every latch below 1 mm (0.07--0.58 mm), never
-closer than 20 mm to the module and always inside its joint limits. The discrete-time model of
+closer than 28 mm to the module and always inside its joint limits. The discrete-time model of
 the course predicts lag, stability and noise almost exactly; feedforward is what makes 1 mm
 latches fast. *Limits:* the joint limits are assumed; the null space changes little in our
 missions (seed 8: joint margin 11.04° without it, 11.06° with it), since the choice of the inverse kinematics
