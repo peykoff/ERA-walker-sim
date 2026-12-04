@@ -171,8 +171,9 @@ reference and the state of the arm into joint speeds; `model/` is the robot and 
   inside the code (real meters * `SCALE`, with `SCALE = 0.1`).
 - Code written with AI that is not a topic of the course is marked
   `# region AI-generated, outside the course: <what>` ... `# endregion` (whole files: scene,
-  plots, planner, missions, walker, monitor, trajectory, log, payload, `main.py`, Blender
-  scripts; parts of `arm.py`, `station.py`, `controller.py`). List them with
+  walker, monitor, trajectory, log, payload, `main.py`, Blender scripts; parts of `arm.py`,
+  `station.py`, `controller.py`). The routing (planner, missions, scenario, maps) is outside the
+  course too, but it was written by Artem, so it is not marked. List them with
   `grep -rn "region AI-generated" --include=*.py .`
 - `WORKLOG.md` is updated at every working session.
 - Branches: `main` = v1 (first version, with experiments and report), `first-version` = v2

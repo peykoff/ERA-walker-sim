@@ -1,5 +1,3 @@
-# region AI-generated, outside the course: graph of the fixtures and breadth-first search
-
 from collections import deque
 from dataclasses import dataclass
 
@@ -136,5 +134,3 @@ class Planner:
             if socket not in occupied:
                 moves.append((State(socket, ('socket', base), cargo), ('step', socket)))
         return moves
-
-# endregion

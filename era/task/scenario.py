@@ -1,8 +1,6 @@
 """Cargo missions on the module: the graph of fixtures and pads, a mission drawn at random
 (the same seed gives the same mission), and the route written as text."""
 
-# region AI-generated, outside the course: cargo missions at random
-
 from era.task.mission import plan_mission
 from era.task.planner import Planner, State
 
@@ -65,5 +63,3 @@ def route_text(graph, route):
         else:
             tokens.append(f'place:{action[1] + 1}:{point_text(graph.module, graph.pads[action[2]])}')
     return ' '.join(tokens)
-
-# endregion

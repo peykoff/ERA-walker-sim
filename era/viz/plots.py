@@ -1,5 +1,3 @@
-# region AI-generated, outside the course: maps of the missions (matplotlib)
-
 import matplotlib
 
 matplotlib.use('Agg')
@@ -121,5 +119,3 @@ def save_map(graph, route, goals, at, path):
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=150)
     plt.close(fig)
-
-# endregion

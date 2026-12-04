@@ -253,4 +253,6 @@ Experiments 21-27 of `TODO.md` are the same 7 experiments of v1; only 28 (whole 
 - Removed the JSON mission files (`--manual`, `read_layout` and its checks): `cargo [--seed N]`
   draws the box pad, the goal pad and the start of the arm; the same seed gives the same mission.
 - Seed 1 (report and demo): 2 steps, pick, place, 50.4 s, latch 0.21 mm, 1 higher waypoint.
+- The routing (`planner.py`, `mission.py`, `scenario.py`, `plots.py`) is no longer marked: it is
+  outside the course, but Artem wrote it.
 

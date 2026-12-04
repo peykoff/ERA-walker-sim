@@ -1,5 +1,3 @@
-# region AI-generated, outside the course: missions: plan, check in a headless simulation, play in Swift
-
 from dataclasses import dataclass
 
 import swift
@@ -119,5 +117,3 @@ def play_mission(scene, graph, route):
     label.label = 'Mission complete'
     scene.hold()
     return True
-
-# endregion
