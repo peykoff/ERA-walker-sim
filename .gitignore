@@ -30,3 +30,6 @@ local/
 # Local notes and Claude Code instructions, not pushed
 PROJECT_STATUS.md
 CLAUDE.md
+
+# Slides (PowerPoint, too large for git; also its lock file ~$*.pptx)
+*.pptx

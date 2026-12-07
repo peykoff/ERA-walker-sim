@@ -70,7 +70,7 @@ and the handling of unsuitable postures during the walk.
 - [ ] 34. Report (max 2 pages): draft in `report/report.typ`, compiles to 2 pages. Left: a new
   screenshot of the Swift scene (`report/figures/iss_swift.jpg` is the one of v1)
 - [ ] 35. Presentation (max 10 min): prompt for Claude in PowerPoint in
-  `report/presentation_prompt.md`. Left: run it on `report/Era Walker.pptx`, insert the images,
+  `report/presentation_prompt.md`. Left: run it on `report/Era_Walker.pptx`, insert the images,
   record the video (`python main.py cargo --seed 1`), rehearse the timing
 - [x] 35a. ISS 3D model around the module in Swift; fixtures scattered at random (now the default of `walk`)
 - [x] 35c. NASA IGOAL model of the ISS in place of the first one
