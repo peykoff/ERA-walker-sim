@@ -18,15 +18,15 @@ class Walker:
         self.controller = controller
         self.lift_height = lift_height * SCALE
         self.latch_threshold = latch_threshold
-        self.cargo = []
-        self.held = None
-        self.obstacles = []    # (center, rotation) of the parked cargo boxes
+        self.box = None         # the cargo box (Payload), if the mission has one
+        self.held = False       # True while the free gripper holds the box
+        self.obstacle = None    # (center, rotation) of the box while it is parked on its pad
         self.monitor = SafetyMonitor(arm)
         self.controller.monitor = self.monitor
 
     def stand_on(self, base_fixture, free_fixture):
         self.arm.base = base_fixture
-        self.set_obstacles()
+        self.set_obstacle(True)
         for seed in self.arm.seeds():
             q = self.arm.posture(grasp(free_fixture), seed)
             if q is not None:
@@ -37,44 +37,43 @@ class Walker:
                     return True
         return False
 
-    def set_obstacles(self, exclude=None):
-        """The cargo boxes on their pads are obstacles, all but `exclude` (the one to pick)."""
-        self.obstacles = []
-        for i in range(len(self.cargo)):
-            if i != exclude:
-                pose = self.cargo[i].pose
-                self.obstacles.append((pose.t + pose.R[:, 2] * HEIGHT / 2, pose.R))
+    def set_obstacle(self, parked):
+        """The box is an obstacle while it is `parked` on its pad, not while it is picked,
+        carried or placed."""
+        self.obstacle = None
+        if parked and self.box is not None:
+            pose = self.box.pose
+            self.obstacle = (pose.t + pose.R[:, 2] * HEIGHT / 2, pose.R)
 
     def box_gap(self, points):
-        """Signed distance of the closest point from the parked cargo boxes (inf if none)."""
-        gap = np.inf
-        for center, rotation in self.obstacles:
-            outside = np.abs((points - center) @ rotation) - SIZE / 2
-            gap = min(gap, outside.max(axis=1).min())
-        return gap
+        """Signed distance of the closest point from the parked box (inf if there is none)."""
+        if self.obstacle is None:
+            return np.inf
+        center, rotation = self.obstacle
+        outside = np.abs((points - center) @ rotation) - SIZE / 2
+        return outside.max(axis=1).min()
 
     def carried_pose(self, q):
         return grasp(self.arm.fkine(q)) * sm.SE3.Tz(-HEIGHT)
 
     def clearances(self, q):
-        """(hull, gap): distance of the arm from the module, and of the arm and the carried box
-        from everything else (parked boxes; the carried box also from the module)."""
+        """(hull, gap): distance of the arm from the module, and of the arm from the parked box or
+        of the carried box from the module."""
         hull = self.module.arm_clearance(self.arm, q)
         gap = np.inf
-        if self.obstacles:
+        if self.obstacle is not None:
             # points on the axis of the arm: minus the thickness of the links
             gap = self.box_gap(self.arm.body_points(q)) - self.arm.link_radius
-        if self.held is not None:
-            carried = self.cargo[self.held].points(self.carried_pose(q))
-            gap = min(gap, self.module.clearance(carried), self.box_gap(carried))
+        if self.held:
+            gap = min(gap, self.module.clearance(self.box.points(self.carried_pose(q))))
         return hull, gap
 
     def clear(self, hull, gap):
         return bool(hull > 0 and gap >= -self.latch_threshold)
 
     def observe(self):
-        if self.held is not None:
-            self.cargo[self.held].move(self.carried_pose(self.arm.q))
+        if self.held:
+            self.box.move(self.carried_pose(self.arm.q))
         hull, gap = self.clearances(self.arm.q)
         self.monitor.sample(self.arm, hull)
         # safe stop: the motion ends on contact or on a joint out of its limits
@@ -146,36 +145,35 @@ class Walker:
             self.arm.qd = np.zeros(self.arm.n)
 
     def perform(self, action, planner):
-        """Do one action of the planner: ('step', fixture), ('pick', box) or ('place', box, pad)."""
+        """Do one action of the planner: ('step', socket), ('pick',) or ('place', pad)."""
         kind = action[0]
-        item = action[1]
         if kind == 'step':
-            if self.held is not None:
+            if self.held:
                 return False
-            fixture = planner.fixtures[item]
-            self.set_obstacles()
+            fixture = planner.fixtures[action[1]]
+            self.set_obstacle(True)
             if not self.reach(grasp(fixture)):
                 return False
             self.arm.swap_base(fixture)
             return self.observe()
         elif kind == 'pick':
-            if self.held is not None:
+            if self.held or self.box is None:
                 return False
-            self.set_obstacles(item)
-            if not self.reach(cargo_grasp(self.cargo[item].pose)):
+            self.set_obstacle(False)
+            if not self.reach(cargo_grasp(self.box.pose)):
                 return False
-            self.held = item
+            self.held = True
         elif kind == 'place':
-            if self.held != item:
+            if not self.held:
                 return False
-            target = planner.pads[action[2]]
-            self.set_obstacles(item)
+            target = planner.pads[action[1]]
+            self.set_obstacle(False)
             if not self.reach(cargo_grasp(target)):
                 return False
-            self.cargo[item].move(self.carried_pose(self.arm.q))
-            if np.linalg.norm(self.cargo[item].pose.t - target.t) > self.latch_threshold:
+            self.box.move(self.carried_pose(self.arm.q))
+            if np.linalg.norm(self.box.pose.t - target.t) > self.latch_threshold:
                 return False
-            self.held = None
+            self.held = False
         else:
             return False
         return True

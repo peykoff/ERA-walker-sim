@@ -8,11 +8,14 @@ from era.model.payload import cargo_grasp
 from era.model.station import grasp
 
 
+HELD = 'held'    # where the box is while the free gripper holds it
+
+
 @dataclass(frozen=True)
 class State:
     base: int
     tip: tuple
-    cargo: tuple = ()
+    box: object = None    # the pad of the cargo box, HELD, or None if there is no box (a walk)
 
 
 @dataclass
@@ -109,28 +112,22 @@ class Planner:
         return list(result.states)
 
     def neighbors(self, state):
-        """(next state, action) pairs from `state`: place the held box on a reachable free pad,
-        or pick a box on a reachable pad, or step to a reachable socket not blocked by a box."""
+        """(next state, action) pairs from `state`: place the held box on a reachable pad, or
+        pick the box if its pad is reachable, or step to a reachable socket not blocked by the box.
+        The arm cannot step while it holds the box: the free gripper must latch on the socket."""
         base = state.base
-        cargo = state.cargo
         reachable = self.reach[base]
         moves = []
-        if None in cargo:
-            held = cargo.index(None)
+        if state.box == HELD:
             for pad in reachable:
-                if pad not in cargo:
-                    placed = cargo[:held] + (pad,) + cargo[held + 1:]
-                    moves.append((State(base, ('pad', pad), placed), ('place', held, pad)))
+                moves.append((State(base, ('pad', pad), pad), ('place', pad)))
             return moves
-        for i in range(len(cargo)):
-            pad = cargo[i]
-            if pad in reachable:
-                picked = cargo[:i] + (None,) + cargo[i + 1:]
-                moves.append((State(base, ('pad', pad), picked), ('pick', i)))
-        occupied = set()
-        for pad in cargo:
-            occupied.add(self.pad_sockets[pad])
+        blocked = None    # the socket under the box, if its pad is on one
+        if state.box is not None:
+            if state.box in reachable:
+                moves.append((State(base, ('pad', state.box), HELD), ('pick',)))
+            blocked = self.pad_sockets[state.box]
         for socket in self.steps[base]:
-            if socket not in occupied:
-                moves.append((State(socket, ('socket', base), cargo), ('step', socket)))
+            if socket != blocked:
+                moves.append((State(socket, ('socket', base), state.box), ('step', socket)))
         return moves

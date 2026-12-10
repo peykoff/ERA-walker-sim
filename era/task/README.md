@@ -1,13 +1,13 @@
 # era/task: the job
 
-Walking on the module and moving cargo boxes, on top of the control.
+Walking on the module and moving the cargo box, on top of the control.
 
 | File | Content |
 |---|---|
 | `walker.py` | `Walker`: the actions step, pick and place, the clearance checks during the motion |
 | `planner.py` | `Planner`: which fixtures and pads can be reached from every fixture; `bfs()`; `State` |
 | `mission.py` | `plan_mission()`: plan and check a mission; `play_mission()`: play it in Swift |
-| `scenario.py` | missions from a JSON file or at random, the route written as text |
+| `scenario.py` | cargo missions at random (the seed chooses the box and its goal), the route written as text |
 
 ## One action
 
@@ -24,17 +24,21 @@ then  step:  change of base   |   pick: the box follows the gripper   |   place:
 ```
 
 At every control step `observe()` moves the held box, records the smallest clearance and
-stops the motion if the arm touches the module or a box.
+stops the motion if the arm touches the module or the parked box.
+
+One cargo box: the box to pick is not an obstacle during the pick, the carried box is checked
+against the module (it may touch the pad within the latch tolerance when it is placed), and
+the parked box is an obstacle for the arm during the steps.
 
 ## A mission
 
 ```
-State = (base fixture, free gripper, position of every box)
+State = (base fixture, free gripper, pad of the box or HELD)
 plan_mission:
     route = BFS on the states (step, pick, place)
     play the route in a headless simulation
-    a step fails  -> block it, search again
-    all steps ok  -> return the route
+    an action fails  -> block it, search again
+    all actions ok   -> return the route
 play_mission: the same route in Swift
 ```
 
@@ -42,7 +46,6 @@ The arm cannot walk while it holds a box (it needs both grippers): a long transp
 relay (place it on a pad in between, step, pick it again), found by the BFS.
 
 ## Open points
-- `Walker.step()` and `Walker.walk()` are not used
 - `latch_threshold` is used for three things (latch accuracy, contact tolerance, check of
   the place)
 - every candidate route is simulated: planning is slow (about 50 s for the README example)

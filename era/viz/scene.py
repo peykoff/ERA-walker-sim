@@ -5,7 +5,7 @@ import spatialgeometry as sg
 import swift
 
 from era.model.arm import MESH_DIR, SCALE, mesh
-from era.model.payload import COLORS
+from era.model.payload import COLOR
 from era.model.station import FIXTURE_SIZE
 
 ORANGE = (0.92, 0.41, 0.20, 1.0)
@@ -20,7 +20,7 @@ def on_module(module, point):
 class Scene:
     """Swift with the module, its fixtures (the goal one in green) and the arm."""
 
-    def __init__(self, module, fixtures, goal_index=None, pads=(), goals=()):
+    def __init__(self, module, fixtures, goal_index=None, pads=(), goal_pad=None):
         # Lights on the side of the camera (the default ones of Swift light the other side)
         center = module.frame.t
         lights = [
@@ -51,9 +51,9 @@ class Scene:
                                      color=color))
 
         for i, pad in enumerate(pads):
-            color = (0.55, 0.56, 0.58, 1.0)    # grey, the goal pads in the color of their box
-            if i in goals:
-                color = COLORS[goals.index(i)]
+            color = (0.55, 0.56, 0.58, 1.0)    # grey, the goal pad in the color of the box
+            if i == goal_pad:
+                color = COLOR
             self.env.add(sg.Cuboid(scale=[0.8 * SCALE, 0.8 * SCALE, 0.035 * SCALE], pose=pad, color=color))
 
     def add_arm(self, arm):

@@ -5,7 +5,7 @@ import swift
 from era.control.controller import Controller
 from era.control.monitor import SafetyMonitor
 from era.model.arm import EraArm
-from era.model.payload import COLORS, Payload
+from era.model.payload import Payload
 from era.task.planner import bfs
 from era.task.walker import Walker
 
@@ -16,49 +16,40 @@ class Result:
     monitor: SafetyMonitor    # clearance, manipulability, joint margins, latch errors
 
 
-def valid_start(graph, start, goals):
-    """True if the start state and the goals make sense: the arm on two different sockets, as
-    many goals as boxes, every pad a real one and used once, no box on the sockets of the arm."""
+def valid_start(graph, start, goal):
+    """True if the start state and the goal make sense: the arm on two different sockets, and
+    either no box and no goal (a walk) or the box and its goal on real pads, the box not on a
+    socket of the arm."""
     kind, tip = start.tip
     if kind != 'socket' or start.base == tip:
         return False
     if start.base not in graph.steps or tip not in graph.steps:
         return False
-    if len(start.cargo) != len(goals) or len(goals) > len(COLORS):
+    if start.box is None:
+        return goal is None
+    pads = range(len(graph.pads))
+    if start.box not in pads or goal not in pads:
         return False
-    pads = start.cargo + goals
-    for pad in pads:
-        if pad not in range(len(graph.pads)):
-            return False
-    if len(set(start.cargo)) != len(start.cargo) or len(set(goals)) != len(goals):
-        return False
-    for pad in start.cargo:
-        if graph.pad_sockets[pad] in (start.base, tip):
-            return False
-    return True
+    return graph.pad_sockets[start.box] not in (start.base, tip)
 
 
 def make_walker(env, graph, start):
-    """The walker of the start state, with its boxes on their pads; None if the boxes overlap
-    or the arm cannot stand on its two sockets."""
+    """The walker of the start state, with the box on its pad; None if the arm cannot stand on its
+    two sockets."""
     walker = Walker(env, EraArm(), graph.module, Controller(gain=1.0))
-    for pad in start.cargo:
-        walker.cargo.append(Payload(graph.pads[pad]))
-    for i in range(len(walker.cargo)):
-        walker.set_obstacles(i)
-        if walker.box_gap(walker.cargo[i].points()) < -walker.latch_threshold:
-            return None
+    if start.box is not None:
+        walker.box = Payload(graph.pads[start.box])
     if walker.stand_on(graph.fixtures[start.base], graph.fixtures[start.tip[1]]):
         return walker
     return None
 
 
-def plan_mission(graph, start, goals=(), destination=None):
+def plan_mission(graph, start, goal=None, destination=None):
     """Plan a route (BFS) and check it in a simulation without a window. If an action fails,
     that transition is blocked and BFS searches again. Returns (route, Result) or None.
 
-    With `destination` the mission is a walk to that socket, otherwise the boxes to `goals`."""
-    if not valid_start(graph, start, goals):
+    With `destination` the mission is a walk to that socket, otherwise the box to the pad `goal`."""
+    if not valid_start(graph, start, goal):
         return None
     if destination is not None and destination not in graph.steps:
         return None
@@ -67,7 +58,7 @@ def plan_mission(graph, start, goals=(), destination=None):
     def finished(state):
         if destination is not None:
             return state.base == destination
-        return state.cargo == goals
+        return state.box == goal
 
     def neighbors(state):
         moves = []
@@ -105,8 +96,8 @@ def play_mission(scene, graph, route):
         scene.env.close()
         return False
     scene.add_arm(walker.arm)
-    for box in walker.cargo:
-        box.add(scene.env)
+    if walker.box is not None:
+        walker.box.add(scene.env)
     label = swift.Label('')
     scene.env.add(label)
     for i, action in enumerate(route.actions, 1):

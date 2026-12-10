@@ -81,6 +81,8 @@ and the handling of unsuitable postures during the walk.
 - [x] 35h. Simpler commands: random fixtures are the default walk (the grid of 25 fixtures and
   `--start`, `--tip`, `--goal` removed); `cargo` also shows the mission in Swift (`--headless` to skip)
 - [x] 35i. One cargo box, chosen by `--seed` (the JSON mission files removed); the Nauka layout removed
+- [x] 35j. The code handles one cargo box only, as the report and the slides say (the state
+  keeps the pad of the box or HELD, no lists of boxes)
 - 35b (collisions with the rest of the ISS) left out: only the module is checked, said in the report
   as a limit
 - [x] 36. iCorsi forum, if the professor asks for updates there

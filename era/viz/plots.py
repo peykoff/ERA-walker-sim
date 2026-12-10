@@ -5,7 +5,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from era.model.arm import SCALE
-from era.model.payload import COLORS
+from era.model.payload import COLOR
+from era.task.planner import HELD
 
 
 def link(ax, a, b, arrow=False, **style):
@@ -63,39 +64,30 @@ def walker_map(ax, graph, route, at, sockets, pads):
         scatter(ax, [pads[i]], s=90, facecolor='none', edgecolor='teal', lw=2, label='Free end', zorder=7)
 
 
-def cargo_map(ax, route, goals, at, pads):
+def cargo_map(ax, route, goal, at, pads):
     state = route.states[at]
-    delivered = 0
-    for i in range(len(goals)):
-        if state.cargo[i] == goals[i]:
-            delivered = delivered + 1
-    ax.set_title(f'Cargo · {delivered}/{len(goals)} at goal', loc='left')
+    where = 'on the way'
+    if state.box == goal:
+        where = 'at goal'
+    ax.set_title(f'Cargo · {where}', loc='left')
     scatter(ax, pads, marker='D', s=30, facecolor='none', edgecolor='0.5', label='Cargo pad', zorder=5)
-    moved = False
-    for i in range(len(goals)):
-        color = COLORS[i]
-        # pads where box i stands during the route: at the start and after every place
-        positions = []
-        for s in route.states:
-            positions.append(s.cargo[i])
-        stops = [positions[0]]
-        for k in range(1, len(positions)):
-            if positions[k - 1] is None and positions[k] is not None:
-                stops.append(positions[k])
-        for k in range(len(stops) - 1):
-            link(ax, pads[stops[k]], pads[stops[k + 1]], arrow=True, color=color, lw=2, zorder=4)
-            moved = True
-        scatter(ax, [pads[goals[i]]], marker='*', s=170, facecolor='none', edgecolor=color,
-                lw=1.5, label=f'Goal {i + 1}', zorder=6)
-        pad = positions[at]
-        if pad is None:    # held: where the free gripper is
-            pad = state.tip[1]
-        scatter(ax, [pads[pad]], marker='P', s=73, color=color, edgecolor='white', label=f'Cargo {i + 1}', zorder=7)
-    if moved:
+    # pads where the box stands during the route: at the start and after every place
+    stops = [route.states[0].box]
+    for k in range(1, len(route.states)):
+        if route.states[k - 1].box == HELD and route.states[k].box != HELD:
+            stops.append(route.states[k].box)
+    for k in range(len(stops) - 1):
+        link(ax, pads[stops[k]], pads[stops[k + 1]], arrow=True, color=COLOR, lw=2, zorder=4)
+    scatter(ax, [pads[goal]], marker='*', s=170, facecolor='none', edgecolor=COLOR, lw=1.5, label='Goal', zorder=6)
+    pad = state.box
+    if pad == HELD:    # where the free gripper is
+        pad = state.tip[1]
+    scatter(ax, [pads[pad]], marker='P', s=73, color=COLOR, edgecolor='white', label='Cargo box', zorder=7)
+    if len(stops) > 1:
         ax.plot([], [], color='0.4', label='Planned cargo transfers')
 
 
-def save_map(graph, route, goals, at, path):
+def save_map(graph, route, goal, at, path):
     """Maps of the walker and of the cargo on the unrolled module, after `at` actions."""
     sockets = []
     for f in graph.fixtures:
@@ -105,7 +97,7 @@ def save_map(graph, route, goals, at, path):
         pads.append(graph.module.place(p))
     fig, axes = plt.subplots(1, 2, figsize=(12, 5.3), sharex=True, sharey=True, layout='constrained')
     walker_map(axes[0], graph, route, at, sockets, pads)
-    cargo_map(axes[1], route, goals, at, pads)
+    cargo_map(axes[1], route, goal, at, pads)
     fig.suptitle(f'Module map · after {at} of {len(route.actions)} actions', x=0.06, ha='left')
     axes[0].set_ylabel('Around the module [deg]')
     limit = graph.module.half_length / SCALE + 0.3

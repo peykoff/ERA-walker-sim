@@ -3,16 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ERA walker: cosa si attiva e quando</title>
-<meta name="claude:search" content="Schema delle protezioni del controllo di un braccio robotico che cammina: limite del gomito, cinematica inversa nei limiti, DLS, spazio nullo, saturazione delle velocità, stop sicuro e ripianificazione. Un diagramma a blocchi mostra in che ordine agiscono e a quale condizione si accendono, con un esempio numerico e una tabella di quanto intervengono nelle missioni. Simile a un diagramma a blocchi di un controllore o a una scheda di studio.">
+<title>ERA walker: cheat sheet per l'orale</title>
+<meta name="claude:search" content="Scheda riassuntiva di teoria per la presentazione di un braccio robotico che cammina su un modulo: modello ETS, Jacobiano e SVD, cinematica inversa, legge di controllo resolved-rate, DLS, spazio nullo, saturazione, singolarità, profilo quintico, cambio di base, collisioni e cassa. Formule impaginate, schema a blocchi delle protezioni, barre dei giunti con le zone di singolarità e tabelle di numeri. Simile a un formulario o a un cheat sheet d'esame.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <style>
-/* VOICE: scheda di studio tecnica, precisa e calma, per l'orale.
-   IDEA: la tavola di un manuale di ingegneria: un ciclo di controllo disegnato come schema a blocchi.
-   PICTURE: il ciclo dei 5 ms con le condizioni scritte sotto ogni blocco; poi la striscia del gomito.
-   COLOUR and TYPE: bianco, nero, piani cemento; giallo sicurezza solo sullo stop. Hanken Grotesk.
-   LAYOUT: titolo piccolo in alto a sinistra, schema a tutta larghezza, poi esempio e tabella. */
+/* VOICE: scheda di studio tecnica, precisa e calma, da ripassare prima dell'orale.
+   IDEA: la tavola riassuntiva di un manuale di ingegneria: formule incorniciate, schemi, tabelle.
+   PICTURE: lo schema a blocchi delle protezioni e le barre dei giunti con le zone di singolarità.
+   COLOUR and TYPE: bianco, nero, piani cemento, giallo sicurezza solo sullo stop. Hanken Grotesk, formule in KaTeX.
+   LAYOUT: indice in alto, una sezione per argomento, due colonne sopra i 900px, una sotto. */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111111,#ececea);--soft:light-dark(#5c5c58,#a8a8a3);--plane:light-dark(#e6e6e2,#2a2a28);--line:light-dark(#c9c9c4,#3d3d3a);--hi:#ffe600}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -61,14 +62,180 @@ td:first-child{font-weight:700;white-space:nowrap}
 .rule p{margin:0}
 .rule p+p{margin-top:10px;color:var(--soft)}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft);font-weight:400}.stack td:empty{display:none}}
+
+.toc{display:flex;flex-wrap:wrap;gap:6px 18px;padding-top:0;padding-bottom:0;font-size:15px}
+.toc a{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--line)}
+.toc a:hover{border-color:var(--ink)}
+section.band{border-top:1px solid var(--line)}
+h2 .tag{display:inline-block;font-size:12px;font-weight:500;padding:3px 8px;margin-right:10px;vertical-align:middle;background:var(--plane);color:var(--soft)}
+h2 .tag.c{background:var(--ink);color:var(--bg)}
+h3{font-weight:700;font-size:17px;margin:22px 0 6px}
+h4{font-weight:700;font-size:16px;margin:0 0 4px}
+h4 span{font-weight:400;color:var(--soft);font-size:14px;margin-left:8px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 40px;align-items:start}
+.cols.three{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:10px}
+@media(max-width:900px){.cols,.cols.three{grid-template-columns:minmax(0,1fr)}}
+.small{font-size:14px;color:var(--soft)}
+.note{background:var(--plane);padding:14px 16px;margin-top:12px;font-size:15px}
+.katex-display{overflow-x:auto;overflow-y:hidden;padding:6px 0}
+.heat{font-size:13px;margin-top:6px}
+.heat td,.heat th{text-align:center;padding:7px 6px;border:1px solid var(--line);white-space:nowrap}
+.heat td.z0{color:var(--soft)}
+.heat tr.split td,.heat tr.split th{border-top:2px solid var(--ink)}
+.svrow{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:10px;margin:10px 0}
+.svname{font-size:14px;font-weight:700}.svname span{display:block;font-weight:400;color:var(--soft)}
+.svbars{display:grid;gap:2px}
+.svb{background:#8a8a85;opacity:.55;height:15px;position:relative;min-width:2px}
+.svb.last{background:var(--ink);opacity:1}
+.svb span{position:absolute;left:calc(100% + 6px);top:-1px;font-size:11px;white-space:nowrap;color:var(--soft)}
+.plot svg{width:100%;height:auto}
+.axis{stroke:var(--soft);stroke-width:1}.grid{stroke:var(--line);stroke-width:.6}
+.c1{fill:none;stroke:var(--ink);stroke-width:2.4}.c2{fill:none;stroke:#c44034;stroke-width:2.4}.c3{fill:none;stroke:#3060aa;stroke-width:1.6;stroke-dasharray:6 4}
+.dot2{fill:#c44034}.lab1{fill:var(--ink);font:700 14px "Hanken Grotesk",sans-serif}.lab2{fill:#c44034;font:700 14px "Hanken Grotesk",sans-serif}.lab3{fill:#3060aa;font:700 14px "Hanken Grotesk",sans-serif}
+ol.small,ul.small{padding-left:20px}ol.small li,ul.small li{margin:6px 0}
+.fix{border-left:4px solid var(--hi);padding:10px 14px;background:var(--plane);font-size:14px;margin-top:16px;max-width:90ch}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
 <body>
 
-<section class="band">
-  <h1>Cosa si attiva, e quando</h1>
-  <p class="lead">Le protezioni del controllo dell'ERA walker: prima del moto, a ogni passo di 5 ms e quando qualcosa va storto. Ognuna guarda una cosa diversa: limiti dei giunti, singolarità, velocità, contatto.</p>
+<header class="band">
+  <h1>ERA walker: cheat sheet per l'orale</h1>
+  <p class="lead">Tutto quello che abbiamo ripassato: il modello, il Jacobiano, il controllo, le protezioni e quando si attivano, le singolarità del nostro braccio, il profilo quintico, il cambio di base e la cassa. Le parti segnate <strong>corso</strong> sono teoria del corso, le altre sono nostre o fuori corso. Numeri misurati sul codice di <code>main</code>.</p>
+  <p class="fix"><strong>Correzione:</strong> le singolarità dentro i limiti sono due: il gomito molto chiuso (sotto 38° tra i bracci) e i polsi con lo yaw vicino a ±90°. Un solo yaw a 90° partendo da <code>qr</code> non basta (w = 0,112), entrambi sì (w = 0).</p>
+</header>
 
-  <figure>
+<nav class="toc band">
+  <a href="#modello">Modello</a><a href="#jacobiano">Jacobiano</a><a href="#svd">SVD</a><a href="#ik">Cinematica inversa</a><a href="#controllo">Controllo</a><a href="#protezioni">Protezioni</a><a href="#singolarita">Singolarità</a><a href="#quintico">Profilo quintico</a><a href="#base">Cambio di base</a><a href="#cassa">Collisioni e cassa</a><a href="#numeri">Numeri e simboli</a>
+</nav>
+
+<section class="band" id="modello">
+  <h2><span class="tag c">corso + B1</span>Il modello del braccio</h2>
+  <div class="cols">
+    <div>
+      <p><strong>ETS</strong> = <em>Elementary Transform Sequence</em> (Corke, Robotics Toolbox): il braccio come prodotto di traslazioni fisse e rotazioni; una rotazione con angolo variabile è un giunto. Stessa catena di Denavit–Hartenberg, senza le regole per i frame.</p>
+      $$ \begin{aligned} T_{WE}(q) = T_{WB}\; & \underbrace{T_z(a)\,R_z(q_0)\,T_z(b)\,R_y(q_1)\,T_z(c)\,R_x(q_2)}_{\text{pinza, roll, yaw, pitch}} \\ & \underbrace{T_z(L)\,R_x(q_3)\,T_z(L)}_{\text{braccio, gomito, braccio}} \\ & \underbrace{R_x(q_4)\,T_z(c)\,R_y(q_5)\,T_z(b)\,R_z(q_6)\,T_z(a)}_{\text{pitch, yaw, roll, pinza}} \end{aligned} $$
+      <p class="small">\(a = 0{,}3\) m pinza · \(b = c = 0{,}5\) m polso · \(L = 4{,}3\) m braccio → 11,2 m · in Swift tutto × <code>SCALE = 0.1</code> · <code>arm.py:58-78</code></p>
+      <p><strong>Frame:</strong> \(\{W\}\) mondo (il modulo) · \(\{B\}\) base = pinza agganciata (<code>arm.base</code>) · \(\{E\}\) pinza libera (<code>fkine(q)</code> = \(T_{WE}\)). Composizione: \(T_{AC} = T_{AB}\,T_{BC}\); inversa: \(T_{BA} = T_{AB}^{-1}\).</p>
+      <p><strong>Postura e posa:</strong> \(q \in \mathbb{R}^7\) sono gli angoli dei giunti (postura); \(T\) è dove sta la pinza (posa). Da \(q\) a \(T\): cinematica diretta. Da \(T\) a \(q\): cinematica inversa, con infinite soluzioni perché \(n = 7 > m = 6\).</p>
+    </div>
+    <div>
+      <table>
+        <thead><tr><th>Giunto</th><th>ETS</th><th>Asse</th><th>Limiti</th></tr></thead>
+        <tbody>
+          <tr><td>Roll \(q_0, q_6\)</td><td>\(R_z\)</td><td>z, lungo il braccio: la pinza gira su se stessa</td><td>±270°</td></tr>
+          <tr><td>Yaw \(q_1, q_5\)</td><td>\(R_y\)</td><td>y, perpendicolare: piega di lato</td><td>±150°</td></tr>
+          <tr><td>Pitch \(q_2, q_4\)</td><td>\(R_x\)</td><td>x, perpendicolare: piega su e giù</td><td>±180°</td></tr>
+          <tr><td>Gomito \(q_3\)</td><td>\(R_x\)</td><td>x; \(q_3 = 0\) braccio dritto, angolo tra i bracci \(= 180° - q_3\)</td><td>20°–150° (160°–30° tra i bracci)</td></tr>
+        </tbody>
+      </table>
+      <p class="small">Il roll è attorno a z perché da noi z è l'asse lungo il braccio e l'asse di approccio della pinza (in un aereo l'asse lungo è x). I limiti sono nostre ipotesi, simmetrici: valgono anche dopo il cambio di base.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="jacobiano">
+  <h2><span class="tag c">corso</span>Il Jacobiano</h2>
+  <div class="cols">
+    <div>
+      $$ v = \begin{bmatrix} \dot p \\ \omega \end{bmatrix} = J(q)\,\dot q, \qquad J \in \mathbb{R}^{6\times 7} \;(m \times n), \text{ nel frame } \{E\} \;(\texttt{jacobe}) $$
+      <p>La colonna \(j\) è la velocità della pinza quando gira solo il giunto \(j\) a 1 rad/s; la parte lineare vale il <strong>braccio di leva</strong> (distanza asse–pinza): in <code>qr</code> pitch \(q_2\) 5,9 m/s, gomito 4,5, pitch \(q_4\) 1,3.</p>
+      $$ J = U\,\Sigma\,V^{\mathsf T}, \qquad s_i = \sqrt{\lambda_i\!\left(J J^{\mathsf T}\right)}, \qquad w = \sqrt{\det\!\left(J J^{\mathsf T}\right)} = s_1 s_2 \cdots s_6 $$
+      <p class="small">\(U\): direzioni della pinza · \(V\): direzioni dei giunti · \(s_i\): diagonale di \(\Sigma\), quanto è facile muovere la pinza in quella direzione · \(w\): manipolabilità di Yoshikawa, 0 in singolarità. J non è quadrata: non ha autovalori; \(J^{\mathsf T}J\) (7×7) ha gli stessi 6 autovalori \(s_i^2\) più uno zero: l'autovettore dello zero è lo spazio nullo.</p>
+      <div class="note"><strong>In <code>qr</code> J si divide in due blocchi.</strong> Pitch e gomito (\(q_2, q_3, q_4\)) muovono la pinza nel piano (\(v_x, v_z, \omega_y\)): 3 giunti per 3, nessuna ridondanza. Roll e yaw (\(q_0, q_1, q_5, q_6\)) fuori dal piano (\(v_y, \omega_x, \omega_z\)): 4 per 3, e lì sta lo spazio nullo, \([-0{,}44,\;0{,}55,\;0,\;0,\;0,\;0{,}55,\;-0{,}44]\).</div>
+    </div>
+    <div>
+      <div class="scroll"><table class="heat" id="heat"></table></div>
+      <p class="small">\(J(q_r)\): righe lineari in unità Swift (× 10 per m/s reali), righe angolari in rad/s.</p>
+      <h3>Valori singolari, gomito che cambia</h3>
+      <div id="sv"></div>
+      <p class="small">Vicino al gomito dritto crolla \(s_6\): da 0,22 a 0,01. Barre in scala logaritmica.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="svd">
+  <h2><span class="tag c">corso</span>La SVD, pezzo per pezzo</h2>
+  $$ \underbrace{J}_{6\times 7} \;=\; \underbrace{U}_{6\times 6}\;\underbrace{\Sigma}_{6\times 7}\;\underbrace{V^{\mathsf T}}_{7\times 7}, \qquad \Sigma = \begin{bmatrix} s_1 & & & & & & 0 \\ & s_2 & & & & & 0 \\ & & s_3 & & & & 0 \\ & & & s_4 & & & 0 \\ & & & & s_5 & & 0 \\ & & & & & s_6 & 0 \end{bmatrix}, \quad s_1 \ge \dots \ge s_6 \ge 0 $$
+  <div class="cols">
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Pezzo</th><th>Dimensione</th><th>Cosa rappresenta</th></tr></thead>
+        <tbody>
+          <tr><td>\(V\)</td><td>7×7, giunti</td><td>le colonne sono direzioni di movimento dei <strong>giunti</strong>, ortogonali tra loro</td></tr>
+          <tr><td>\(\Sigma\)</td><td>6×7, diagonale</td><td>i valori singolari \(s_i\): quanto la direzione \(i\) viene amplificata; la settima colonna è tutta zero</td></tr>
+          <tr><td>\(U\)</td><td>6×6, pinza</td><td>le colonne sono direzioni di movimento della <strong>pinza</strong> (3 lineari + 3 angolari), ortogonali tra loro</td></tr>
+          <tr><td>\(s_i\)</td><td>numero ≥ 0</td><td>\(s_i = \sqrt{\lambda_i(JJ^{\mathsf T})}\): quanto è facile muovere la pinza lungo \(u_i\); 0 = direzione persa (singolarità)</td></tr>
+          <tr><td>\(v_7\)</td><td>7×1</td><td>la colonna di \(V\) senza valore singolare: <strong>lo spazio nullo</strong>, \(J v_7 = 0\)</td></tr>
+        </tbody>
+      </table>
+      <p class="small"><strong>Come si legge:</strong> muovi i giunti lungo \(v_i\) a 1 rad/s → la pinza si muove lungo \(u_i\) a velocità \(s_i\): \(J v_i = s_i u_i\). Ogni movimento dei giunti si scompone su queste sette direzioni, e ognuna viene solo allungata, senza mescolarsi con le altre.</p>
+      <p class="small"><strong>Autovalore e autovettore:</strong> \(A x = \lambda x\): l'autovettore \(x\) è una direzione che la matrice non fa girare, l'autovalore \(\lambda\) è di quanto la allunga. J è rettangolare e non ne ha: i suoi \(s_i\) sono le radici degli autovalori di \(JJ^{\mathsf T}\); le colonne di \(U\) sono gli autovettori di \(JJ^{\mathsf T}\), quelle di \(V\) di \(J^{\mathsf T}J\), e \(v_7\) è l'autovettore con autovalore 0.</p>
+    </div>
+    <div>
+      $$ J^{+} = V\,\Sigma^{+}\,U^{\mathsf T}, \qquad \Sigma^{+} = \operatorname{diag}\!\Big(\frac{1}{s_1}, \dots, \frac{1}{s_6}\Big) \quad (7 \times 6) $$
+      $$ J^{+}_{\mathrm{dls}} = V\,\operatorname{diag}\!\Big(\frac{s_i}{s_i^2 + \sigma^2}\Big)\,U^{\mathsf T} $$
+      <table>
+        <thead><tr><th>\(s_i\)</th><th>pseudo-inversa \(1/s_i\)</th><th>DLS, \(\sigma = 0{,}05\)</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>1</td><td>≈ 1</td></tr>
+          <tr><td>0,1</td><td>10</td><td>8</td></tr>
+          <tr><td>0,05</td><td>20</td><td><strong>10</strong> (massimo, \(1/2\sigma\))</td></tr>
+          <tr><td>0,01</td><td>100</td><td>3,8</td></tr>
+          <tr><td>0,001</td><td>1000</td><td>0,4</td></tr>
+        </tbody>
+      </table>
+      <p class="small"><strong>In <code>qr</code>:</strong> \(s = 1{,}82,\ 1{,}48,\ 1{,}41,\ 0{,}45,\ 0{,}45,\ 0{,}22\), nessuno zero: non è una singolarità; \(w = s_1 \cdots s_6 = 0{,}17\); autovalori di \(J^{\mathsf T}J\): \(3{,}31,\ 2{,}18,\ 2{,}00,\ 0{,}20,\ 0{,}20,\ 0{,}05,\ 0\); \(v_7 = [-0{,}44,\ 0{,}55,\ 0,\ 0,\ 0,\ 0{,}55,\ -0{,}44]\). Geometricamente i \(s_i\) sono i semiassi dell'<strong>ellissoide delle velocità</strong> della pinza con \(\|\dot q\| = 1\): tondo = postura comoda, schiacciato = vicino a una singolarità.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="ik">
+  <h2><span class="tag c">corso</span>Cinematica inversa</h2>
+  <div class="cols">
+    <div>
+      <p>Numerica, iterativa, dal seed \(q^0\). I tre metodi del corso cambiano solo la correzione:</p>
+      $$ \begin{aligned} \text{Newton–Raphson:}\quad & \Delta q = J^{-1} e \\ \text{Gauss–Newton:}\quad & \Delta q = (J^{\mathsf T}J)^{-1}J^{\mathsf T} e \\ \text{Levenberg–Marquardt:}\quad & \Delta q = (J^{\mathsf T}J + \mu I)^{-1}J^{\mathsf T} e \end{aligned} $$
+      <p>Usiamo <strong>Levenberg–Marquardt</strong> (<code>ikine_LM</code>): \(\mu\) si adatta, veloce come Gauss–Newton vicino alla soluzione, sicuro come il gradiente lontano. Il seed decide quale delle infinite soluzioni si trova.</p>
+    </div>
+    <div>
+      <p><strong>Dopo LM</strong> (<code>closest_within_limits</code>, region AI): ogni giunto ± giri interi dentro i limiti, il più vicino al seed; se il gomito è dal lato sbagliato:</p>
+      $$ \text{elbow\_up}(q) = [\,q_0+\pi,\; -q_1,\; -q_2,\; -q_3,\; -q_4,\; -q_5,\; q_6+\pi\,] $$
+      <p><strong>Raggiungibilità</strong> (<code>Planner.reachable</code>): test veloce in linea retta, polsi più lontani di \(2c + 2L = 9{,}6\) m → no; poi IK con i seed \(q_r, -q_r\) e controllo che il braccio non tocchi il modulo. <strong>Transfer</strong>: seed attuale, \(q_r\), \(-q_r\); tra le posture libere prima quelle a ≥ 0,3 m da tutto, poi il moto più piccolo.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="controllo">
+  <h2><span class="tag c">corso</span>La legge di controllo</h2>
+  $$ \dot q = \operatorname{sat}\!\Big(\, J^{+}_{\mathrm{dls}}\,\big(\dot x^{*} + \lambda\, e\big) \;+\; \big(I - J^{+}J\big)\,\dot q_0 \Big), \qquad q_{k+1} = q_k + \Delta t\,\dot q_k, \quad \Delta t = 5\ \text{ms} $$
+  <div class="cols">
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Simbolo</th><th>Significato</th><th>Dimensione, frame</th></tr></thead>
+        <tbody>
+          <tr><td>\(\dot q\)</td><td>velocità dei giunti: l'uscita</td><td>7×1, rad/s</td></tr>
+          <tr><td>\(J\)</td><td>Jacobiano della pinza (<code>jacobe</code>)</td><td>6×7, \(\{E\}\)</td></tr>
+          <tr><td>\(e\)</td><td>posizione e roll-pitch-yaw di \(T_{E,\mathrm{ref}} = T_{WE}^{-1}T_{W,\mathrm{ref}}\) (<code>p_servo</code>)</td><td>6×1, \(\{E\}\), m e rad</td></tr>
+          <tr><td>\(\dot x^{*}\)</td><td>velocità del riferimento (feedforward, differenza finita), ruotata con \(R_{E,\mathrm{ref}}\)</td><td>6×1, \(\{E\}\)</td></tr>
+          <tr><td>\(\lambda\)</td><td>guadagno P del feedback</td><td>1 /s</td></tr>
+          <tr><td>\(J^{+}_{\mathrm{dls}}\)</td><td>inversa smorzata (vedi protezioni)</td><td>7×6</td></tr>
+          <tr><td>\((I - J^{+}J)\,\dot q_0\)</td><td>spazio nullo: muove i giunti, non la pinza</td><td>7×7 · 7×1</td></tr>
+          <tr><td>sat</td><td>limite 0,5 rad/s, stesso fattore su tutti</td><td></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <p><strong>Rispetto al corso:</strong> nel corso anello aperto \(\dot q = J^{-1}v^{*}\) e chiuso \(\dot q = \lambda J^{-1}(x^{*} - k(q))\) sono separati; noi li sommiamo (feedforward + feedback), con la posa completa, \(J^{+}\) perché J non è quadrata, smorzamento, spazio nullo e sat. Il robot è un integratore perfetto (simulazione cinematica).</p>
+      <p><strong>Lag senza feedforward</strong> (rampa, controllo P): a regime \(\lambda e = v \Rightarrow e = v/\lambda\).</p>
+      $$ e_{k+1} = (1 - \lambda\Delta t)\, e_k \;\Rightarrow\; \text{stabile se } |1 - \lambda\Delta t| < 1 \iff 0 < \lambda\Delta t < 2 $$
+      <p><strong>\(\lambda = 1\):</strong> \(\lambda\Delta t = 0{,}005\), costante di tempo 1 s; con il feedforward il lag è già 0,05 mm. Il riferimento è teorico ma pianificato dentro i limiti, quindi raggiungibile; nelle missioni la pinza gli resta entro pochi mm (max 12 mm nel walk 8) e ogni latch chiude sotto 1 mm.</p>
+      <p><strong>Rumore sui giunti</strong> (\(q_{k+1} = q_k + \dot q_k\Delta t + w_k\), \(\sigma = 10^{-4}\) rad): anello aperto = passeggiata casuale, \(\approx \sigma\|J\|\sqrt{k}\) (previsto 57 mm, RMS 43); anello chiuso = AR(1), \(\mathrm{RMS} \approx \sigma\|J\| / \sqrt{\lambda\Delta t\,(2 - \lambda\Delta t)}\) (previsto 7,3 mm, misurato 8,2).</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="protezioni">
+  <h2><span class="tag b">fuori corso + corso</span>Le protezioni: cosa si attiva e quando</h2>
+    <figure>
     <div class="scroll">
       <svg class="wide" viewBox="0 0 1170 560" role="img" aria-label="Schema a blocchi: prima del moto il limite del gomito, la cinematica inversa nei limiti e il controllo del transfer; poi ogni 5 ms il comando passa per DLS, spazio nullo e saturazione, Swift integra, e il monitor ferma l'azione se c'è contatto o un giunto esce dai limiti; un'azione fallita fa ripianificare il planner.">
         <defs>
@@ -161,11 +328,56 @@ td:first-child{font-weight:700;white-space:nowrap}
     </div>
     <figcaption>In grassetto la condizione che accende ogni blocco. Nel codice l'ordine è fisso: <code>joint_speeds</code> calcola la DLS, aggiunge lo spazio nullo e alla fine applica sat; poi <code>Walker.observe</code> controlla distanze e limiti. Il transfer in spazio giunti usa solo sat: niente DLS né spazio nullo.</figcaption>
   </figure>
+  <div class="cols three">
+    <div>
+      <h3>DLS, solo vicino alla singolarità</h3>
+      $$ J^{+}_{\mathrm{dls}} = J^{\mathsf T}\big(JJ^{\mathsf T} + \sigma^2 I\big)^{-1} $$
+      $$ \sigma^2 = \begin{cases} 0 & w \ge w_0 \\ \sigma_{\max}^2\big(1 - (w/w_0)^2\big) & w < w_0 \end{cases} $$
+      <p class="small">\(w_0 = 0{,}04\) (<code>w_damp</code>), \(\sigma_{\max} = 0{,}05\) (<code>lambda_max</code>, non è λ). In ogni direzione il guadagno passa da \(1/s_i\) a \(s_i/(s_i^2 + \sigma^2) \le 1/(2\sigma) = 10\): rinuncia alla direzione persa. Non impedisce di arrivare in singolarità, limita le velocità.</p>
+    </div>
+    <div>
+      <h3>Spazio nullo, lontano dai limiti</h3>
+      $$ P = I - J^{+}J, \qquad J P = J - JJ^{+}J = 0 $$
+      $$ \dot q_{0,i} = \pm\,k_0\,\big(30° - d_i\big) \quad \text{se } d_i \lt 30° $$
+      <p class="small">\(d_i\): distanza del giunto \(i\) dal proprio limite; segno: lontano dal limite; \(k_0 = 1\) /s. \(\dot q_0\) è un desiderio, \(P\dot q_0\) la parte che non sposta la pinza. Esempio: roll a 260° (10° dal limite): \(\dot q_0 = -0{,}35\) su \(q_0\), dopo \(P\): \([-0{,}07,\,0{,}09,\,0,0,0,\,0{,}09,\,-0{,}07]\).</p>
+    </div>
+    <div>
+      <h3>sat, limite di velocità</h3>
+      $$ \dot q \leftarrow \dot q\cdot\frac{\dot q_{\max}}{\max_i|\dot q_i|} \quad \text{se } \max_i|\dot q_i| > \dot q_{\max} = 0{,}5 $$
+      <p class="small">Stesso fattore su tutti: \(J(c\,\dot q) = c\,\dot x\), la pinza tiene la direzione. In serie: prima DLS, poi spazio nullo, poi sat. Allungando il braccio interviene prima sat (75 % a 160°), la DLS solo oltre il limite.</p>
+    </div>
+  </div>
+  <h3>Senza l'una o l'altra (walk seed 8, cargo seed 1)</h3>
+  <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>Configurazione</th><th>Walk 8</th><th>Cargo 1</th></tr></thead>
+      <tbody>
+        <tr><td>Entrambe (normale)</td><td>5 passi, 88,9 s, latch 0,58 mm</td><td>4 azioni, 50,4 s, latch 0,21 mm</td></tr>
+        <tr><td>Senza DLS</td><td>quasi uguale</td><td>missione impossibile: ripiego su 7 azioni, w 0,0002, 25,5 mm dal modulo</td></tr>
+        <tr><td>Senza sat</td><td>58,8 s, giunti fino a 2,63 rad/s</td><td>40,5 s, giunti fino a 1,45 rad/s</td></tr>
+        <tr><td>Senza spazio nullo</td><td>margine 11,04° invece di 11,06°</td><td>—</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small">La DLS rende possibili certe missioni, sat le rende realistiche, lo spazio nullo è quello che lavora meno.</p>
 </section>
 
-<section class="band">
-  <h2>Esempio: il gomito si apre, chi interviene?</h2>
-  <p class="lead">Braccio in <code>qr</code>, si chiede alla pinza di allungarsi a 0,5 m/s. Velocità del giunto più veloce al variare dell'angolo tra i bracci.</p>
+<section class="band" id="singolarita">
+  <h2><span class="tag b">misure</span>Le singolarità del nostro braccio</h2>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Singolarità</th><th>Dentro i limiti?</th><th>Chi la gestisce</th></tr></thead>
+      <tbody>
+        <tr><td>Gomito dritto (braccio steso)</td><td>no: limite a 160° tra i bracci (w = 0,079)</td><td>il limite del gomito</td></tr>
+        <tr><td>Gomito molto chiuso, sotto 38° tra i bracci</td><td>sì (al limite di 30°: w = 0,024)</td><td>DLS</td></tr>
+        <tr><td>Polsi con lo yaw vicino a ±90°: l'asse del pitch si allinea con quello del roll</td><td>sì: un polso spesso è compensato dal settimo giunto; entrambi gli yaw a 90° → w = 0</td><td>DLS</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small">20 000 posture a caso dentro i limiti, gomito a metà (60°–140°): con entrambi gli yaw sotto 45° w &lt; 0,04 nello 0 % dei casi, con un solo yaw tra 70° e 110° nel 22 %, con entrambi nel 78 %. Nelle missioni w resta sopra 0,07, tranne il walk 8 (0,031).</p>
+
+  <h3>Esempio: il gomito si apre, chi interviene?</h3>
+  <p class="lead">Braccio in <code>qr</code>, la pinza deve allungarsi a 0,5 m/s: velocità del giunto più veloce al variare dell'angolo tra i bracci.</p>
   <figure>
     <div class="scroll">
       <svg class="wide" viewBox="0 0 1000 200" role="img" aria-label="Striscia dell'angolo tra i bracci da 100 a 180 gradi: fino a circa 150 gradi non interviene niente, da 150 a 160 interviene sat, a 160 c'è il limite del gomito; oltre, fuori dai limiti, prima sat e da circa 171 gradi la DLS.">
@@ -184,7 +396,7 @@ td:first-child{font-weight:700;white-space:nowrap}
         <line x1="720" y1="30" x2="720" y2="124" stroke="var(--hi)" stroke-width="5"/>
         <line x1="720" y1="30" x2="720" y2="124" stroke="#111" stroke-width="1"/>
         <text class="t" x="720" y="22" text-anchor="middle">limite 160°</text>
-        <text class="m" x="830" y="40" text-anchor="middle">fuori dai limiti: solo in E3</text>
+        <text class="m" x="830" y="40" text-anchor="middle">fuori dai limiti</text>
         <g class="s">
           <text x="60" y="144" text-anchor="middle">100°</text>
           <text x="500" y="144" text-anchor="middle">140°</text>
@@ -198,13 +410,11 @@ td:first-child{font-weight:700;white-space:nowrap}
         <text class="m" x="940" y="190" text-anchor="end">angolo tra i bracci</text>
       </svg>
     </div>
-    <figcaption>Dentro i limiti, aprendo il gomito, interviene solo sat. La DLS si accende sotto w = 0,04, qui solo oltre 171°: per il braccio steso ci pensa il limite. Dentro i limiti la DLS si accende invece chiudendo il gomito, sotto 38° tra i bracci: lo mostrano le barre qui sotto.</figcaption>
+    <figcaption>Dentro i limiti, aprendo il gomito, interviene solo sat (al limite la pinza va al 75 %). La DLS si accende qui solo oltre 171°, fuori dai limiti; dentro i limiti serve per il gomito molto chiuso e per i polsi con lo yaw a ±90°.</figcaption>
   </figure>
-</section>
 
-<section class="band">
-  <h2>Giunto per giunto: dove interviene cosa</h2>
-  <p class="lead">Per ogni giunto, tutto il suo campo di angoli. La barra dice cosa fanno limiti e spazio nullo a quell'angolo; la riga sotto dice dove la manipolabilità scende sotto 0,04 e si accende la DLS, muovendo solo quel giunto e tenendo gli altri in <code>qr</code>.</p>
+  <h3>Giunto per giunto</h3>
+  <p class="lead">Ogni barra: tutto il campo di un giunto, muovendo solo quel giunto da <code>qr</code>. Sotto, dove w &lt; 0,04 e si accende la DLS. Per gli yaw una seconda riga muove insieme i due yaw.</p>
   <div class="legend">
     <span><i class="sw sw-free"></i>libero</span>
     <span><i class="sw sw-null"></i>spazio nullo: entro 30° da un limite</span>
@@ -214,73 +424,203 @@ td:first-child{font-weight:700;white-space:nowrap}
   </div>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#8a8a85" stroke-width="2"/></pattern></defs></svg>
   <div id="joints"></div>
-  <p class="note">sat non compare: non dipende dall'angolo di un giunto ma dalla velocità chiesta, e può intervenire in qualunque punto della barra. Le zone della DLS dipendono da tutta la postura: qui sono misurate partendo da <code>qr</code>.</p>
+  <p class="small">sat non compare: dipende dalla velocità chiesta, non dall'angolo. Le zone della DLS dipendono da tutta la postura.</p>
 </section>
 
-<section class="band">
-  <h2>Quanto intervengono nelle missioni</h2>
-  <div class="scroll">
-    <table class="stack">
-      <thead><tr><th>Protezione</th><th>Si accende se</th><th>Nelle missioni della tabella</th><th>Senza, cosa succede</th></tr></thead>
-      <tbody>
-        <tr><td>Limite del gomito</td><td>sempre</td><td>esclude il braccio steso in tutte</td><td>la singolarità principale diventa raggiungibile</td></tr>
-        <tr><td>Waypoint più alto</td><td>nessuna postura di transfer libera</td><td>walk 5: 1 · walk 8: 3 · cargo 1: 1</td><td>quelle azioni falliscono</td></tr>
-        <tr><td>DLS</td><td>manipolabilità w &lt; 0,04</td><td>solo walk 8 (w minima 0,031)</td><td>la cargo del seed 1 diventa impossibile</td></tr>
-        <tr><td>Spazio nullo</td><td>giunto a &lt; 30° da un limite</td><td>quasi mai: margine 11,04° senza, 11,06° con</td><td>quasi niente</td></tr>
-        <tr><td>sat</td><td>un giunto &gt; 0,5 rad/s</td><td>spesso: taglia velocità fino a 5× il limite</td><td>giunti fino a 2,6–3,6 rad/s</td></tr>
-        <tr><td>Stop sicuro</td><td>distanza ≤ 0 o giunto fuori limite</td><td>nelle prove della verifica, mai nelle missioni finali</td><td>il braccio entrerebbe nel modulo</td></tr>
-      </tbody>
-    </table>
-  </div>
-
-  <div class="rule">
-    <p><strong>In una riga:</strong> strati indipendenti, uno per rischio. Limiti dei giunti → limite del gomito, IK, spazio nullo. Singolarità → limite del gomito e DLS. Velocità → sat. Contatto → monitor e stop, poi il planner ripianifica.</p>
-    <p>They protect against different things: the elbow limit removes the stretched arm, but a folded elbow, below 38 degrees between the limbs, is still inside the limits and close to a singularity; and a joint can ask too much speed anywhere. Damping turns on in walk seed 8, the speed limit cuts speeds up to five times the limit, and the null space is the one that acts least.</p>
+<section class="band" id="quintico">
+  <h2><span class="tag b">fuori corso</span>Il profilo quintico</h2>
+  <div class="cols">
+    <div>
+      $$ s(u) = 10u^3 - 15u^4 + 6u^5, \qquad s'(u) = 30u^2(1-u)^2, \qquad u = t/T $$
+      <p>Sei condizioni (posizione, velocità e accelerazione a zero o a uno ai due estremi) → sei coefficienti → <strong>grado 5, il minimo</strong>. Con un cubico \(3u^2 - 2u^3\) l'accelerazione salta: \(s''(0) = 6\).</p>
+      $$ \dot q^{*}_{\text{picco}} = 1{,}875\,\frac{\Delta q}{T}, \qquad T = \max\!\Big(3\ \text{s},\; 1{,}875\,\frac{\max_i|\Delta q_i|}{0{,}5}\Big) $$
+      <p class="small">1,875 = <code>PEAK</code>, numero puro: picco / media. \(\Delta q\) è di quanto gira il giunto (un angolo). Con questo \(T\) il giunto più veloce arriva esattamente a 0,5 rad/s. Lift di 0,5 m in 3 s: picco 0,312 m/s. Transfer: \(q^{*}(t) = q_0 + s(t/T)\,\Delta q\), \(\dot q = \dot s\,\Delta q + \lambda(q^{*} - q)\).</p>
+    </div>
+    <figure class="plot">
+      <svg id="quintic" viewBox="0 0 520 300" role="img" aria-label="s, la sua derivata e la derivata seconda tra u = 0 e u = 1"></svg>
+      <figcaption>s (posizione), s' (velocità, picco 1,875 a u = 0,5), s'' tratteggiata (accelerazione, ±5,77): tutte nulle agli estremi tranne s.</figcaption>
+    </figure>
   </div>
 </section>
+
+<section class="band" id="base">
+  <h2><span class="tag b">l'idea del progetto</span>Il cambio di base</h2>
+  <div class="cols">
+    <div>
+      $$ q' = [\,q_6,\; -q_5,\; q_4,\; q_3,\; q_2,\; -q_1,\; q_0\,] $$
+      <p>Dopo un latch riuscito in uno step, la pinza agganciata diventa la base: stesso modello letto dall'altra parte, il robot non si muove. Il Jacobiano vale solo rispetto a una base ferma.</p>
+      $$ T_{WE} = T_{WB}\,A(q), \quad f = T_{WE}\,R_y(\pi) \;\Rightarrow\; A(q') = R_y(\pi)\,A(q)^{-1}\,R_y(\pi) $$
+    </div>
+    <div>
+      <ol class="small">
+        <li>\(A(q)^{-1}\) è la catena letta al contrario: ordine invertito, ogni giunto \(-q_i\), ogni \(T_z(d)\) diventa \(T_z(-d)\).</li>
+        <li>\(R_y(\pi)\cdot\ldots\cdot R_y(\pi)\) manda z in −z e x in −x, lascia y: \(T_z(-d) \to T_z(d)\), \(R_z(-\theta) \to R_z(\theta)\), \(R_x(-\theta) \to R_x(\theta)\), ma \(R_y(-\theta)\) resta.</li>
+        <li>Roll, pitch e gomito tengono il segno, gli yaw lo cambiano. Verificato numericamente: la nuova pinza libera è esattamente sulla vecchia base.</li>
+      </ol>
+      <p class="small"><code>arm.py:201-219</code> · chiamato in <code>Walker.perform</code> solo per uno step, dopo il latch · da riprendere con calma: il segno degli yaw.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="cassa">
+  <h2><span class="tag b">fuori corso</span>Collisioni e cassa</h2>
+  <div class="cols">
+    <div>
+      <table>
+        <thead><tr><th>Contro</th><th>Come</th></tr></thead>
+        <tbody>
+          <tr><td>Braccio – modulo</td><td>17 box attorno ai pezzi (<code>arm_clearance</code>), facce delle pinze escluse; deve restare &gt; 0</td></tr>
+          <tr><td>Braccio – cassa parcheggiata</td><td>45 punti sull'asse − spessore 0,66 m (<code>body_points</code>, <code>box_gap</code>)</td></tr>
+          <tr><td>Cassa trasportata – modulo</td><td>27 punti della cassa, distanza con segno dal cilindro; al place può toccare con 1 mm di tolleranza</td></tr>
+        </tbody>
+      </table>
+      <p class="small"><code>clearances(q)</code> → <code>(hull, gap)</code> in unità Swift; libero se <code>hull &gt; 0</code> e <code>gap ≥ −1e-4</code>. Una sfera di 0,81 m attorno alla cassa dà gli stessi percorsi, ma occupa spazio vuoto e non può toccare il pad.</p>
+    </div>
+    <div>
+      <p><strong>Una cassa sola</strong> (codice semplificato oggi, risultati identici): stato \((\text{base},\ \text{pinza libera},\ \text{pad della cassa} \mid \text{HELD})\), BFS sulle azioni step, pick, place.</p>
+      <ul class="small">
+        <li>Pick: la cassa da prendere non è un ostacolo; latch sul fixture in cima, <code>cargo_grasp(pose) = grasp(pose · Tz(0,8 m))</code>.</li>
+        <li>Trasporto: attaccata rigidamente, posa = <code>grasp(fkine(q)) · Tz(−0,8 m)</code>; cinematica, la massa non conta.</li>
+        <li>Non si cammina con la cassa in mano: se serve, la BFS trova da sola la staffetta.</li>
+        <li>Place: controllo che la cassa sia sul pad entro ~1 mm, poi torna ostacolo.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="numeri">
+  <h2>Numeri e simboli da ricordare</h2>
+  <div class="cols">
+    <div class="scroll">
+      <table class="stack">
+        <thead><tr><th>Missione</th><th>Azioni</th><th>Tempo</th><th>Latch</th><th>Distanza min.</th><th>Margine</th><th>Waypoint alti</th></tr></thead>
+        <tbody>
+          <tr><td>Walk 1</td><td>2</td><td>24,3 s</td><td>0,07 mm</td><td>28 mm</td><td>3,3°</td><td>0</td></tr>
+          <tr><td>Walk 3</td><td>2</td><td>21,7 s</td><td>0,18 mm</td><td>30 mm</td><td>19,7°</td><td>0</td></tr>
+          <tr><td>Walk 5</td><td>3</td><td>44,7 s</td><td>0,21 mm</td><td>30 mm</td><td>28,3°</td><td>1</td></tr>
+          <tr><td>Walk 8</td><td>5</td><td>88,9 s</td><td>0,58 mm</td><td>30 mm</td><td>11,1°</td><td>3</td></tr>
+          <tr><td>Cargo 1</td><td>4</td><td>50,4 s</td><td>0,21 mm</td><td>30 mm</td><td>2,4°</td><td>1</td></tr>
+        </tbody>
+      </table>
+      <p class="small">Esperimenti: gain, lag \(v/\lambda\), stabile se \(\lambda\Delta t &lt; 2\) · feedforward: lag 215 → 0,05 mm, step 14,0 → 9,1 s · singolarità: pinv 8289 rad/s, DLS fissa fino a 79 mm, nostra 0,47 rad/s e 0,056 mm · rumore: 43 contro 8,2 mm RMS. Feedforward su uno step e singolarità sono stati tolti dal codice il 10/12: numeri della versione precedente.</p>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Simbolo</th><th>Significato</th><th>Codice</th></tr></thead>
+        <tbody>
+          <tr><td>\(q,\ \dot q,\ \Delta q\)</td><td>angoli, velocità, variazione d'angolo dei giunti</td><td><code>arm.q</code>, <code>arm.qd</code>, <code>delta</code></td></tr>
+          <tr><td>\(T_{AB}\)</td><td>posa di B vista da A</td><td><code>SE3</code></td></tr>
+          <tr><td>\(v,\ e,\ \dot x^{*}\)</td><td>velocità voluta, errore, velocità del riferimento</td><td><code>v</code>, <code>p_servo</code>, <code>v_ref</code></td></tr>
+          <tr><td>\(\lambda\)</td><td>guadagno, 1 /s</td><td><code>gain</code></td></tr>
+          <tr><td>\(J,\ J^{+}\)</td><td>Jacobiano 6×7, pseudo-inversa</td><td><code>jacobe</code>, <code>pinv</code></td></tr>
+          <tr><td>\(\Sigma,\ s_i\)</td><td>matrice della SVD, valori singolari</td><td></td></tr>
+          <tr><td>\(w,\ w_0\)</td><td>manipolabilità, soglia 0,04</td><td><code>manipulability</code>, <code>w_damp</code></td></tr>
+          <tr><td>\(\sigma^2,\ \sigma_{\max}\)</td><td>smorzamento, max 0,05 (σ minuscola ≠ Σ)</td><td><code>damping</code>, <code>lambda_max</code></td></tr>
+          <tr><td>\(P,\ \dot q_0,\ k_0\)</td><td>proiettore, desiderio dei giunti, 1 /s entro 30°</td><td><code>null_space</code>, <code>away_from_limits</code>, <code>null_gain</code></td></tr>
+          <tr><td>\(\dot q_{\max}\)</td><td>limite di velocità, 0,5 rad/s</td><td><code>qd_max</code></td></tr>
+          <tr><td>\(u,\ s,\ T\)</td><td>tempo normalizzato, profilo, durata</td><td><code>tau</code>, <code>smooth</code>, <code>duration</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
 
 <script>
 {
+  // J(qr), from arm.jacobe(arm.qr)
+  const JR = [[0, 0, -0.28, 0.14, 0.13, 0, 0], [0.52, 0.33, 0, 0, 0, 0.08, 0], [0, 0, 0.52, 0.43, 0, 0, 0],
+              [0, 1, 0, 0, 0, -1, 0], [0, 0, 1, 1, 1, 0, 0], [-1, 0, 0, 0, 0, 0, 1]];
+  const rows = ['v<sub>x</sub>', 'v<sub>y</sub>', 'v<sub>z</sub>', 'ω<sub>x</sub>', 'ω<sub>y</sub>', 'ω<sub>z</sub>'];
+  const cols = ['q₀ roll', 'q₁ yaw', 'q₂ pitch', 'q₃ gomito', 'q₄ pitch', 'q₅ yaw', 'q₆ roll'];
+  const cell = v => {
+    const a = Math.min(Math.abs(v), 1);
+    const bg = v > 0 ? `rgba(196,64,52,${0.12 + 0.75 * a})` : `rgba(48,96,170,${0.12 + 0.75 * a})`;
+    const fg = a > 0.6 ? '#fff' : 'inherit';
+    return v === 0 ? '<td class="z0">0</td>' : `<td style="background:${bg};color:${fg}">${v.toFixed(2).replace('.', ',')}</td>`;
+  };
+  document.getElementById('heat').innerHTML = '<thead><tr><th></th>' + cols.map(c => `<th>${c}</th>`).join('') + '</tr></thead><tbody>' +
+    JR.map((r, i) => `<tr${i === 3 ? ' class="split"' : ''}><th>${rows[i]}</th>${r.map(cell).join('')}</tr>`).join('') + '</tbody>';
+
+  // singular values for four elbow angles, from np.linalg.svd(arm.jacobe(q))
+  const SV = [
+    {n: 'qr: 100° tra i bracci', w: 0.170, s: [1.82, 1.48, 1.41, 0.45, 0.45, 0.22]},
+    {n: '160°: al limite', w: 0.079, s: [1.90, 1.57, 1.41, 0.56, 0.55, 0.06]},
+    {n: '175°: fuori limite', w: 0.021, s: [1.92, 1.58, 1.41, 0.57, 0.56, 0.01]},
+    {n: '35°: ripiegato', w: 0.033, s: [1.76, 1.42, 1.41, 0.33, 0.18, 0.15]}
+  ];
+  const pct = v => (Math.log10(v) + 2) / (Math.log10(2) + 2) * 100;    // 0.01 .. 2 on a log scale
+  document.getElementById('sv').innerHTML = SV.map(p =>
+    `<div class="svrow"><div class="svname">${p.n}<span>w = ${p.w.toFixed(3).replace('.', ',')}</span></div><div class="svbars">` +
+    p.s.map((v, i) => `<div class="svb${i === 5 ? ' last' : ''}" style="width:${pct(v)}%"><span>s${i + 1} ${v.toFixed(2).replace('.', ',')}</span></div>`).join('') +
+    '</div></div>').join('');
+
+  // bars of the joints: zones of each joint, and where w < 0.04 moving only that joint from qr
   const J = [
     {n: 'Roll q₀ e q₆', lo: -270, hi: 270, from: -300, to: 300, qr: [90, -90], dls: [],
-     t: 'Ruotano tutto il braccio attorno all\'asse della pinza: la forma non cambia, la manipolabilità resta 0,169. Nessuna singolarità.'},
-    {n: 'Yaw q₁ e q₅', lo: -150, hi: 150, from: -180, to: 180, qr: [0], dls: [],
-     t: 'w tra 0,107 e 0,169: nessuna singolarità, nemmeno a ±90°. Il settimo giunto compensa.'},
+     t: 'Ruotano il braccio attorno al suo asse: la forma non cambia, w resta 0,169.'},
+    {n: 'Yaw q₁ e q₅', lo: -150, hi: 150, from: -180, to: 180, qr: [0], dls: [], dls2: [[-105, -75], [75, 105]],
+     t: 'Un solo yaw da qr: w resta sopra 0,107, l\'altro polso compensa. Entrambi insieme (seconda riga): sotto 0,04 tra 75° e 105°, e w = 0 a ±90°, dove in ogni polso l\'asse del pitch si allinea con quello del roll.'},
     {n: 'Pitch q₂ e q₄', lo: -180, hi: 180, from: -210, to: 210, qr: [11.5, 88.3], dls: [],
-     t: 'w tra 0,149 e 0,191: nessuna singolarità. ±180° è già un giro intero: oltre, l\'angolo esce dal limite anche se la posa è la stessa.'},
+     t: 'w tra 0,149 e 0,191 da soli; in combinazione con uno yaw a 90° possono scendere (yaw 90° e pitch q₂ 45°: w = 0,018).'},
     {n: 'Gomito q₃', lo: 20, hi: 150, from: -180, to: 180, qr: [80.2], dls: [[-180, -150], [-9, 9], [142, 180]],
-     t: 'Due singolarità: braccio steso (q₃ = 0°) e braccio ripiegato (q₃ = ±180°). Il limite esclude la prima; la seconda comincia a q₃ = 142°, cioè 38° tra i bracci, ancora dentro i limiti (al limite di 150°: w = 0,024). Angolo tra i bracci = 180° − q₃.'}
+     t: 'Braccio steso (q₃ = 0°), escluso dal limite; braccio ripiegato da q₃ = 142° (38° tra i bracci), dentro i limiti. Angolo tra i bracci = 180° − q₃.'}
   ];
-  const X0 = 70, W = 860;
+  const X0 = 90, W = 840;
   const deg = v => (v < 0 ? '−' + (-v) : String(v)) + '°';
   const bar = j => {
     const x = v => X0 + (v - j.from) / (j.to - j.from) * W;
     const r = (a, b, cls, y, h) => `<rect class="${cls}" x="${x(a)}" y="${y}" width="${x(b) - x(a)}" height="${h}"/>`;
-    const zones = [
+    const extra = j.dls2 ? 16 : 0;
+    let parts = [
       r(j.from, j.lo, 'z-stop', 30, 34), r(j.lo, j.lo + 30, 'z-null', 30, 34),
       r(j.lo + 30, j.hi - 30, 'z-free', 30, 34), r(j.hi - 30, j.hi, 'z-null', 30, 34),
       r(j.hi, j.to, 'z-stop', 30, 34),
-      `<rect class="z-line" x="${X0}" y="72" width="${W}" height="10"/>`
+      `<rect class="z-line" x="${X0}" y="72" width="${W}" height="10"/>`,
+      `<text class="m" x="${X0 - 8}" y="52" text-anchor="end">giunto</text>`,
+      `<text class="m" x="${X0 - 8}" y="81" text-anchor="end">DLS</text>`
     ].concat(j.dls.map(d => r(d[0], d[1], 'z-dls', 72, 10)));
+    if (j.dls2) {
+      parts.push(`<rect class="z-line" x="${X0}" y="88" width="${W}" height="10"/>`,
+                 `<text class="m" x="${X0 - 8}" y="97" text-anchor="end">DLS, insieme</text>`);
+      parts = parts.concat(j.dls2.map(d => r(d[0], d[1], 'z-dls', 88, 10)));
+    }
     const ticks = [j.from, j.lo, j.lo + 30, j.hi - 30, j.hi, j.to];
     if (j.lo < 0 && j.hi > 0) ticks.push(0);
-    j.dls.forEach(d => { if (d[0] > j.from) ticks.push(d[0]); if (d[1] < j.to) ticks.push(d[1]); });
+    j.dls.concat(j.dls2 || []).forEach(d => { if (d[0] > j.from) ticks.push(d[0]); if (d[1] < j.to) ticks.push(d[1]); });
     const uniq = [...new Set(ticks)].sort((a, b) => a - b);
     let last = -1e9, low = false;
     const labels = uniq.map(v => {
       low = x(v) - last < 36 && !low;    // a label too close to the previous one goes one line lower
       last = x(v);
-      return `<line class="tk" x1="${x(v)}" y1="84" x2="${x(v)}" y2="${low ? 106 : 90}"/><text class="s" x="${x(v)}" y="${low ? 120 : 104}" text-anchor="middle">${deg(v)}</text>`;
+      const y1 = 84 + extra, y2 = (low ? 106 : 90) + extra, yt = (low ? 120 : 104) + extra;
+      return `<line class="tk" x1="${x(v)}" y1="${y1}" x2="${x(v)}" y2="${y2}"/><text class="s" x="${x(v)}" y="${yt}" text-anchor="middle">${deg(v)}</text>`;
     });
     const marks = j.qr.map(v => `<polygon class="qr" points="${x(v) - 6},20 ${x(v) + 6},20 ${x(v)},29"/>`);
-    const tag = `<text class="m" x="${X0 - 8}" y="52" text-anchor="end">giunto</text><text class="m" x="${X0 - 8}" y="81" text-anchor="end">DLS</text>`;
-    return `<svg class="wide" viewBox="0 0 1000 126" role="img" aria-label="${j.n}: limiti da ${deg(j.lo)} a ${deg(j.hi)}">${zones.join('')}${tag}${labels.join('')}${marks.join('')}</svg>`;
+    return `<svg class="wide" viewBox="0 0 1000 ${126 + extra}" role="img" aria-label="${j.n}: limiti da ${deg(j.lo)} a ${deg(j.hi)}">${parts.join('')}${labels.join('')}${marks.join('')}</svg>`;
   };
   document.getElementById('joints').innerHTML = J.map(j =>
-    `<div class="joint"><h3>${j.n} <span>limiti ${deg(j.lo)} … ${deg(j.hi)}</span></h3><div class="scroll">${bar(j)}</div><p>${j.t}</p></div>`
+    `<div class="joint"><h4>${j.n} <span>limiti ${deg(j.lo)} … ${deg(j.hi)}</span></h4><div class="scroll">${bar(j)}</div><p>${j.t}</p></div>`
   ).join('');
+
+  // quintic profile: s, s' and s''
+  const q = document.getElementById('quintic');
+  const PX = 50, PW = 450, PY = 150, K = 22;    // u = 0..1 over PW pixels; 1 unit = K pixels, zero at PY
+  const X = u => PX + u * PW, Y = v => PY - v * K;
+  const path = f => { let d = ''; for (let i = 0; i <= 100; i++) { const u = i / 100; d += (i ? 'L' : 'M') + X(u).toFixed(1) + ' ' + Y(f(u)).toFixed(1); } return d; };
+  const s = u => 10 * u ** 3 - 15 * u ** 4 + 6 * u ** 5, ds = u => 30 * u ** 2 * (1 - u) ** 2, dds = u => 60 * u - 180 * u ** 2 + 120 * u ** 3;
+  let g = `<line class="axis" x1="${PX}" y1="${PY}" x2="${PX + PW}" y2="${PY}"/><line class="axis" x1="${PX}" y1="${Y(6.2)}" x2="${PX}" y2="${Y(-6.2)}"/>`;
+  [-6, -4, -2, 2, 4, 6].forEach(v => { g += `<text class="s" x="${PX - 8}" y="${Y(v) + 4}" text-anchor="end">${v}</text><line class="grid" x1="${PX}" y1="${Y(v)}" x2="${PX + PW}" y2="${Y(v)}"/>`; });
+  [0, 0.25, 0.5, 0.75, 1].forEach(u => { g += `<text class="s" x="${X(u)}" y="${PY + 18}" text-anchor="middle">${String(u).replace('.', ',')}</text>`; });
+  g += `<path class="c3" d="${path(dds)}"/><path class="c2" d="${path(ds)}"/><path class="c1" d="${path(s)}"/>`;
+  g += `<circle class="dot2" cx="${X(0.5)}" cy="${Y(1.875)}" r="4"/><text class="s" x="${X(0.5) + 8}" y="${Y(1.875) - 8}">picco 1,875</text>`;
+  g += `<text class="lab1" x="${X(1) - 4}" y="${Y(1) - 8}" text-anchor="end">s</text><text class="lab2" x="${X(0.8)}" y="${Y(1.2) - 8}">s'</text><text class="lab3" x="${X(0.17)}" y="${Y(5.6)}">s''</text>`;
+  g += `<text class="s" x="${PX + PW}" y="${PY + 34}" text-anchor="end">u = t / T</text>`;
+  q.innerHTML = g;
 }
 </script>
-
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false})"></script>
 </body>
 </html>

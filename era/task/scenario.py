@@ -22,8 +22,8 @@ def make_graph(module):
 
 
 def random_mission(graph, rng):
-    """A box from a random pad to another, with the arm on two random sockets next to each other.
-    Up to 24 tries. Returns (goals, route, result) or None."""
+    """The box from a random pad to another, with the arm on two random sockets next to each other.
+    Up to 24 tries. Returns (goal pad, route, result) or None."""
     choices = []
     for base, targets in graph.steps.items():
         for tip in targets:
@@ -38,10 +38,9 @@ def random_mission(graph, rng):
     for attempt in range(24):
         base, tip, free = rng.choice(choices)
         start_pad, goal_pad = rng.sample(free, 2)
-        goals = (goal_pad,)
-        mission = plan_mission(graph, State(base, ('socket', tip), (start_pad,)), goals)
+        mission = plan_mission(graph, State(base, ('socket', tip), start_pad), goal_pad)
         if mission is not None:
-            return goals, mission[0], mission[1]
+            return goal_pad, mission[0], mission[1]
     return None
 
 
@@ -52,14 +51,14 @@ def point_text(module, frame):
 
 
 def route_text(graph, route):
-    """The route as text: the socket of every step, 'pick:box' and 'place:box:pad'."""
+    """The route as text: the socket of every step, 'pick' and 'place:pad'."""
     tokens = []
     for action in route.actions:
         kind = action[0]
         if kind == 'step':
             tokens.append(point_text(graph.module, graph.fixtures[action[1]]))
         elif kind == 'pick':
-            tokens.append(f'pick:{action[1] + 1}')
+            tokens.append('pick')
         else:
-            tokens.append(f'place:{action[1] + 1}:{point_text(graph.module, graph.pads[action[2]])}')
+            tokens.append(f'place:{point_text(graph.module, graph.pads[action[1]])}')
     return ' '.join(tokens)

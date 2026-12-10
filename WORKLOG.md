@@ -264,3 +264,13 @@ Experiments 21-27 of `TODO.md` are the same 7 experiments of v1; only 28 (whole 
   (`experiments/damping.py`, `results/damping/`) and the log fields only it read (`qd_asked`,
   `manipulability` in `LoggedController`). The controller is the same: feedforward and damping
   only near a singularity are still in `Controller`.
+
+## 2026-12-10: One cargo box
+
+- The code now handles one box only, as the report and the slides: `State.box` is the pad of the
+  box, `HELD` or `None` (a walk); the walker has `box`, `held` and `obstacle` instead of lists;
+  actions are `('step', socket)`, `('pick',)`, `('place', pad)`; one `COLOR`. Removed the checks
+  that only mattered with several boxes (boxes overlapping at the start, carried box against
+  other boxes). 28 lines of code less (665 -> 637 in the files touched).
+- Same routes, times and errors as before for walk seeds 1, 3, 5, 8 and cargo seeds 1, 7, 42,
+  25837. The route text is now `pick` and `place:pad` (was `pick:1`, `place:1:pad`).

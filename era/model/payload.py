@@ -10,7 +10,7 @@ from era.model.station import grasp
 
 SIZE = np.array([1.0, 1.0, 0.8]) * SCALE
 HEIGHT = SIZE[2]
-COLORS = [(0.96, 0.62, 0.17, 1), (0.23, 0.59, 0.87, 1), (0.64, 0.41, 0.81, 1)]
+COLOR = (0.96, 0.62, 0.17, 1)    # of the box and of its goal pad, in the map and in Swift
 POINTS = np.array(list(product((-0.5, 0, 0.5), (-0.5, 0, 0.5), (0, 0.5, 1)))) * SIZE
 
 

@@ -89,18 +89,18 @@ def cargo(args):
     if planned is None:
         print('no mission that the arm can do')
         return False
-    goals, route, stats = planned
+    goal, route, stats = planned
 
     print('Route', route_text(graph, route))
-    print(f'Delivered {len(goals)}/{len(goals)} | {len(route.actions)} actions | {stats.time:.1f} s')
+    print(f'Delivered | {len(route.actions)} actions | {stats.time:.1f} s')
     print(stats.monitor.summary())
     from era.viz.plots import save_map
 
-    save_map(graph, route, goals, 0, Path('results/routing.png'))
+    save_map(graph, route, goal, 0, Path('results/routing.png'))
     if not args.headless:
         from era.viz.scene import Scene
 
-        scene = Scene(graph.module, graph.fixtures, pads=graph.pads, goals=goals)
+        scene = Scene(graph.module, graph.fixtures, pads=graph.pads, goal_pad=goal)
         return play_mission(scene, graph, route)
     return True
 

@@ -2,7 +2,7 @@
 
 A simulated arm inspired by the European Robotic Arm (ERA) of the International Space Station:
 7 joints, symmetric, a gripper at both ends. It walks on a cylindrical module by latching its
-free gripper onto a fixture and then using it as its new base, and it moves cargo boxes between
+free gripper onto a fixture and then using it as its new base, and it moves a cargo box between
 pads. Group project of the course Robot Control Applications (SUPSI, fall 2026).
 
 ## Install

@@ -1,13 +1,13 @@
 # era/model: the world
 
-What exists and how it is made: the arm, the module of the station and the cargo boxes.
+What exists and how it is made: the arm, the module of the station and the cargo box.
 No control here, only geometry and kinematics.
 
 | File | Content |
 |---|---|
 | `arm.py` | `EraArm`: the kinematic chain (elementary transforms), inverse kinematics, change of base, points along the arm; `SCALE`; `mesh()` for the 3D parts |
 | `station.py` | `Module`: the cylinder, the frames of its fixtures, the signed distance of points from it; `grasp()` |
-| `payload.py` | `Payload`: a cargo box, where the gripper holds it, its points for the clearance |
+| `payload.py` | `Payload`: the cargo box, where the gripper holds it, its points for the clearance |
 
 ## The arm
 
