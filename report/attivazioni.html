@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ERA walker: cosa si attiva e quando</title>
+<meta name="claude:search" content="Schema delle protezioni del controllo di un braccio robotico che cammina: limite del gomito, cinematica inversa nei limiti, DLS, spazio nullo, saturazione delle velocità, stop sicuro e ripianificazione. Un diagramma a blocchi mostra in che ordine agiscono e a quale condizione si accendono, con un esempio numerico e una tabella di quanto intervengono nelle missioni. Simile a un diagramma a blocchi di un controllore o a una scheda di studio.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: scheda di studio tecnica, precisa e calma, per l'orale.
+   IDEA: la tavola di un manuale di ingegneria: un ciclo di controllo disegnato come schema a blocchi.
+   PICTURE: il ciclo dei 5 ms con le condizioni scritte sotto ogni blocco; poi la striscia del gomito.
+   COLOUR and TYPE: bianco, nero, piani cemento; giallo sicurezza solo sullo stop. Hanken Grotesk.
+   LAYOUT: titolo piccolo in alto a sinistra, schema a tutta larghezza, poi esempio e tabella. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111111,#ececea);--soft:light-dark(#5c5c58,#a8a8a3);--plane:light-dark(#e6e6e2,#2a2a28);--line:light-dark(#c9c9c4,#3d3d3a);--hi:#ffe600}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font-weight:500;font-size:clamp(30px,4vw,44px);line-height:1.05;margin:0 0 10px;text-wrap:balance}
+h2{font-weight:500;font-size:24px;line-height:1.15;margin:0 0 8px}
+.lead{color:var(--soft);max-width:70ch;margin:0}
+figure{margin:24px 0 0}
+figcaption{color:var(--soft);font-size:14px;margin-top:10px;max-width:80ch}
+.scroll{overflow-x:auto}
+svg{display:block;width:100%;height:auto;color:var(--ink)}
+.wide{min-width:760px}
+.t{font:700 14px "Hanken Grotesk",sans-serif;fill:currentColor}
+.s{font:400 12.5px "Hanken Grotesk",sans-serif;fill:currentColor}
+.c{font:700 12.5px "Hanken Grotesk",sans-serif;fill:currentColor}
+.m{font:400 12px "Hanken Grotesk",sans-serif;fill:var(--soft)}
+.lane{font:500 13px "Hanken Grotesk",sans-serif;fill:var(--soft)}
+.box{fill:var(--plane);stroke:var(--line)}
+.stop{fill:var(--hi);stroke:#111}
+.stop+g text,.dark{fill:#111}
+.ar{stroke:currentColor;stroke-width:1.6;fill:none}
+.ar2{stroke:var(--soft);stroke-width:1.4;fill:none;stroke-dasharray:5 4}
+.zone{fill:var(--plane)}
+table{border-collapse:collapse;width:100%;margin-top:18px;font-size:15px}
+th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:500;color:var(--soft)}
+td:first-child{font-weight:700;white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:18px;font-size:14px;color:var(--soft)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.sw{display:inline-block;width:22px;height:12px;border:1px solid var(--line)}
+.sw-free,.z-free{fill:var(--plane);background:var(--plane)}
+.sw-null,.z-null{fill:#8a8a85;fill-opacity:.45;background:rgba(138,138,133,.45)}
+.sw-stop,.z-stop{fill:url(#hatch);background:repeating-linear-gradient(45deg,#8a8a85 0 2px,transparent 2px 6px)}
+.sw-dls,.z-dls{fill:var(--ink);background:var(--ink)}
+.sw-qr{background:var(--hi);border-color:#111}
+.z-line{fill:none;stroke:var(--line)}
+.qr{fill:var(--hi);stroke:#111}
+.tk{stroke:var(--soft)}
+.joint{margin-top:26px}
+.joint h3{font-weight:700;font-size:17px;margin:0 0 4px}
+.joint h3 span{font-weight:400;color:var(--soft);font-size:14px;margin-left:8px}
+.joint p{margin:4px 0 0;color:var(--soft);font-size:15px;max-width:80ch}
+.note{margin-top:22px;font-size:14px;color:var(--soft);max-width:80ch}
+.rule{margin-top:28px;padding:18px 20px;background:var(--plane);max-width:80ch}
+.rule p{margin:0}
+.rule p+p{margin-top:10px;color:var(--soft)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft);font-weight:400}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+
+<section class="band">
+  <h1>Cosa si attiva, e quando</h1>
+  <p class="lead">Le protezioni del controllo dell'ERA walker: prima del moto, a ogni passo di 5 ms e quando qualcosa va storto. Ognuna guarda una cosa diversa: limiti dei giunti, singolarità, velocità, contatto.</p>
+
+  <figure>
+    <div class="scroll">
+      <svg class="wide" viewBox="0 0 1170 560" role="img" aria-label="Schema a blocchi: prima del moto il limite del gomito, la cinematica inversa nei limiti e il controllo del transfer; poi ogni 5 ms il comando passa per DLS, spazio nullo e saturazione, Swift integra, e il monitor ferma l'azione se c'è contatto o un giunto esce dai limiti; un'azione fallita fa ripianificare il planner.">
+        <defs>
+          <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+          <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a8a85"/></marker>
+        </defs>
+
+        <text class="lane" x="40" y="30">PRIMA DEL MOTO · una volta per azione</text>
+        <rect class="box" x="40" y="44" width="300" height="86"/>
+        <text class="t" x="56" y="70">Limite del gomito</text>
+        <text class="c" x="56" y="92">sempre: 30°–160° tra i bracci</text>
+        <text class="s" x="56" y="112">il braccio non è mai steso</text>
+
+        <rect class="box" x="380" y="44" width="300" height="86"/>
+        <text class="t" x="396" y="70">IK dentro i limiti</text>
+        <text class="c" x="396" y="92">sempre, a ogni soluzione</text>
+        <text class="s" x="396" y="112">giri interi + elbow_up</text>
+
+        <rect class="box" x="720" y="44" width="410" height="86"/>
+        <text class="t" x="736" y="70">Transfer controllato in 25 punti</text>
+        <text class="c" x="736" y="92">se nessuna postura è libera:</text>
+        <text class="s" x="736" y="112">lift a 1,0 m invece di 0,5 m (una volta)</text>
+        <line class="ar" x1="340" y1="87" x2="378" y2="87" marker-end="url(#a)"/>
+        <line class="ar" x1="680" y1="87" x2="718" y2="87" marker-end="url(#a)"/>
+
+        <text class="lane" x="40" y="186">OGNI 5 ms · lift, approach, latch</text>
+        <g>
+          <rect class="box" x="40" y="200" width="165" height="124"/>
+          <text class="t" x="54" y="226">Comando v</text>
+          <text class="s" x="54" y="248">ẋ* + λ·e</text>
+          <text class="c" x="54" y="272">sempre</text>
+          <text class="m" x="54" y="300">feedforward + feedback</text>
+        </g>
+        <g>
+          <rect class="box" x="230" y="200" width="165" height="124"/>
+          <text class="t" x="244" y="226">DLS</text>
+          <text class="c" x="244" y="248">se w &lt; 0,04</text>
+          <text class="s" x="244" y="272">rinuncia alla</text>
+          <text class="s" x="244" y="290">direzione persa</text>
+          <text class="m" x="244" y="312">singolarità</text>
+        </g>
+        <g>
+          <rect class="box" x="420" y="200" width="165" height="124"/>
+          <text class="t" x="434" y="226">+ Spazio nullo</text>
+          <text class="c" x="434" y="248">se un giunto è a</text>
+          <text class="c" x="434" y="266">&lt; 30° da un limite</text>
+          <text class="s" x="434" y="290">lo allontana, pinza ferma</text>
+          <text class="m" x="434" y="312">limiti dei giunti</text>
+        </g>
+        <g>
+          <rect class="box" x="610" y="200" width="165" height="124"/>
+          <text class="t" x="624" y="226">sat</text>
+          <text class="c" x="624" y="248">se un giunto chiede</text>
+          <text class="c" x="624" y="266">&gt; 0,5 rad/s</text>
+          <text class="s" x="624" y="290">rallenta tutti uguale</text>
+          <text class="m" x="624" y="312">velocità</text>
+        </g>
+        <g>
+          <rect class="box" x="800" y="200" width="150" height="124"/>
+          <text class="t" x="814" y="226">Swift integra</text>
+          <text class="s" x="814" y="248">q ← q + q̇·Δt</text>
+          <text class="c" x="814" y="272">sempre</text>
+        </g>
+        <rect class="stop" x="975" y="200" width="155" height="124"/>
+        <g>
+          <text class="t dark" x="989" y="226">Monitor · stop</text>
+          <text class="c dark" x="989" y="248">se distanza ≤ 0</text>
+          <text class="c dark" x="989" y="266">o giunto fuori limite</text>
+          <text class="s dark" x="989" y="290">ferma l'azione</text>
+          <text class="s dark" x="989" y="312">contatto, limiti</text>
+        </g>
+        <line class="ar" x1="205" y1="262" x2="228" y2="262" marker-end="url(#a)"/>
+        <line class="ar" x1="395" y1="262" x2="418" y2="262" marker-end="url(#a)"/>
+        <line class="ar" x1="585" y1="262" x2="608" y2="262" marker-end="url(#a)"/>
+        <line class="ar" x1="775" y1="262" x2="798" y2="262" marker-end="url(#a)"/>
+        <line class="ar" x1="950" y1="262" x2="973" y2="262" marker-end="url(#a)"/>
+        <path class="ar2" d="M1000 324 V368 H122 V326" marker-end="url(#b)"/>
+        <text class="m" x="440" y="388">tutto libero: passo successivo, 5 ms dopo</text>
+
+        <text class="lane" x="40" y="440">SE UN'AZIONE FALLISCE · nella verifica senza finestra</text>
+        <rect class="box" x="720" y="454" width="440" height="76"/>
+        <text class="t" x="736" y="480">Planner: blocca l'arco, ripianifica (BFS)</text>
+        <text class="s" x="736" y="502">nessun percorso: random_mission passa</text>
+        <text class="s" x="736" y="520">a un'altra missione</text>
+        <path class="ar" d="M1100 324 V452" marker-end="url(#a)"/>
+        <text class="m" x="1012" y="410">azione fallita</text>
+        <path class="ar" d="M925 130 V160 H1150 V452" marker-end="url(#a)"/>
+        <text class="m" x="960" y="154">nemmeno a 1,0 m</text>
+      </svg>
+    </div>
+    <figcaption>In grassetto la condizione che accende ogni blocco. Nel codice l'ordine è fisso: <code>joint_speeds</code> calcola la DLS, aggiunge lo spazio nullo e alla fine applica sat; poi <code>Walker.observe</code> controlla distanze e limiti. Il transfer in spazio giunti usa solo sat: niente DLS né spazio nullo.</figcaption>
+  </figure>
+</section>
+
+<section class="band">
+  <h2>Esempio: il gomito si apre, chi interviene?</h2>
+  <p class="lead">Braccio in <code>qr</code>, si chiede alla pinza di allungarsi a 0,5 m/s. Velocità del giunto più veloce al variare dell'angolo tra i bracci.</p>
+  <figure>
+    <div class="scroll">
+      <svg class="wide" viewBox="0 0 1000 200" role="img" aria-label="Striscia dell'angolo tra i bracci da 100 a 180 gradi: fino a circa 150 gradi non interviene niente, da 150 a 160 interviene sat, a 160 c'è il limite del gomito; oltre, fuori dai limiti, prima sat e da circa 171 gradi la DLS.">
+        <defs>
+          <pattern id="h" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" stroke="#8a8a85" stroke-width="2"/></pattern>
+        </defs>
+        <rect class="zone" x="60" y="50" width="550" height="56"/>
+        <rect x="610" y="50" width="110" height="56" fill="#8a8a85" opacity=".35"/>
+        <rect x="720" y="50" width="121" height="56" fill="url(#h)" opacity=".7"/>
+        <rect x="841" y="50" width="99" height="56" fill="url(#h)" opacity=".7"/>
+        <rect x="841" y="50" width="99" height="56" fill="#8a8a85" opacity=".35"/>
+        <text class="c" x="320" y="83" text-anchor="middle">nessuno: pseudo-inversa esatta</text>
+        <text class="c" x="665" y="83" text-anchor="middle">sat</text>
+        <text class="c" x="780" y="83" text-anchor="middle">sat</text>
+        <text class="c" x="890" y="83" text-anchor="middle">DLS</text>
+        <line x1="720" y1="30" x2="720" y2="124" stroke="var(--hi)" stroke-width="5"/>
+        <line x1="720" y1="30" x2="720" y2="124" stroke="#111" stroke-width="1"/>
+        <text class="t" x="720" y="22" text-anchor="middle">limite 160°</text>
+        <text class="m" x="830" y="40" text-anchor="middle">fuori dai limiti: solo in E3</text>
+        <g class="s">
+          <text x="60" y="144" text-anchor="middle">100°</text>
+          <text x="500" y="144" text-anchor="middle">140°</text>
+          <text x="610" y="144" text-anchor="middle">≈150°</text>
+          <text x="841" y="144" text-anchor="middle">≈171°</text>
+          <text x="940" y="144" text-anchor="middle">180°</text>
+        </g>
+        <text class="m" x="500" y="170" text-anchor="middle">0,34 rad/s</text>
+        <text class="m" x="720" y="170" text-anchor="middle">0,67 → sat al 75 %</text>
+        <text class="m" x="900" y="170" text-anchor="middle">175°: 2,65 → 0,30</text>
+        <text class="m" x="940" y="190" text-anchor="end">angolo tra i bracci</text>
+      </svg>
+    </div>
+    <figcaption>Dentro i limiti, aprendo il gomito, interviene solo sat. La DLS si accende sotto w = 0,04, qui solo oltre 171°: per il braccio steso ci pensa il limite. Dentro i limiti la DLS si accende invece chiudendo il gomito, sotto 38° tra i bracci: lo mostrano le barre qui sotto.</figcaption>
+  </figure>
+</section>
+
+<section class="band">
+  <h2>Giunto per giunto: dove interviene cosa</h2>
+  <p class="lead">Per ogni giunto, tutto il suo campo di angoli. La barra dice cosa fanno limiti e spazio nullo a quell'angolo; la riga sotto dice dove la manipolabilità scende sotto 0,04 e si accende la DLS, muovendo solo quel giunto e tenendo gli altri in <code>qr</code>.</p>
+  <div class="legend">
+    <span><i class="sw sw-free"></i>libero</span>
+    <span><i class="sw sw-null"></i>spazio nullo: entro 30° da un limite</span>
+    <span><i class="sw sw-stop"></i>fuori dai limiti: stop sicuro</span>
+    <span><i class="sw sw-dls"></i>DLS accesa (w &lt; 0,04)</span>
+    <span><i class="sw sw-qr"></i>valore in <code>qr</code></span>
+  </div>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#8a8a85" stroke-width="2"/></pattern></defs></svg>
+  <div id="joints"></div>
+  <p class="note">sat non compare: non dipende dall'angolo di un giunto ma dalla velocità chiesta, e può intervenire in qualunque punto della barra. Le zone della DLS dipendono da tutta la postura: qui sono misurate partendo da <code>qr</code>.</p>
+</section>
+
+<section class="band">
+  <h2>Quanto intervengono nelle missioni</h2>
+  <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>Protezione</th><th>Si accende se</th><th>Nelle missioni della tabella</th><th>Senza, cosa succede</th></tr></thead>
+      <tbody>
+        <tr><td>Limite del gomito</td><td>sempre</td><td>esclude il braccio steso in tutte</td><td>la singolarità principale diventa raggiungibile</td></tr>
+        <tr><td>Waypoint più alto</td><td>nessuna postura di transfer libera</td><td>walk 5: 1 · walk 8: 3 · cargo 1: 1</td><td>quelle azioni falliscono</td></tr>
+        <tr><td>DLS</td><td>manipolabilità w &lt; 0,04</td><td>solo walk 8 (w minima 0,031)</td><td>la cargo del seed 1 diventa impossibile</td></tr>
+        <tr><td>Spazio nullo</td><td>giunto a &lt; 30° da un limite</td><td>quasi mai: margine 11,04° senza, 11,06° con</td><td>quasi niente</td></tr>
+        <tr><td>sat</td><td>un giunto &gt; 0,5 rad/s</td><td>spesso: taglia velocità fino a 5× il limite</td><td>giunti fino a 2,6–3,6 rad/s</td></tr>
+        <tr><td>Stop sicuro</td><td>distanza ≤ 0 o giunto fuori limite</td><td>nelle prove della verifica, mai nelle missioni finali</td><td>il braccio entrerebbe nel modulo</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="rule">
+    <p><strong>In una riga:</strong> strati indipendenti, uno per rischio. Limiti dei giunti → limite del gomito, IK, spazio nullo. Singolarità → limite del gomito e DLS. Velocità → sat. Contatto → monitor e stop, poi il planner ripianifica.</p>
+    <p>They protect against different things: the elbow limit removes the stretched arm, but a folded elbow, below 38 degrees between the limbs, is still inside the limits and close to a singularity; and a joint can ask too much speed anywhere. Damping turns on in walk seed 8, the speed limit cuts speeds up to five times the limit, and the null space is the one that acts least.</p>
+  </div>
+</section>
+
+<script>
+{
+  const J = [
+    {n: 'Roll q₀ e q₆', lo: -270, hi: 270, from: -300, to: 300, qr: [90, -90], dls: [],
+     t: 'Ruotano tutto il braccio attorno all\'asse della pinza: la forma non cambia, la manipolabilità resta 0,169. Nessuna singolarità.'},
+    {n: 'Yaw q₁ e q₅', lo: -150, hi: 150, from: -180, to: 180, qr: [0], dls: [],
+     t: 'w tra 0,107 e 0,169: nessuna singolarità, nemmeno a ±90°. Il settimo giunto compensa.'},
+    {n: 'Pitch q₂ e q₄', lo: -180, hi: 180, from: -210, to: 210, qr: [11.5, 88.3], dls: [],
+     t: 'w tra 0,149 e 0,191: nessuna singolarità. ±180° è già un giro intero: oltre, l\'angolo esce dal limite anche se la posa è la stessa.'},
+    {n: 'Gomito q₃', lo: 20, hi: 150, from: -180, to: 180, qr: [80.2], dls: [[-180, -150], [-9, 9], [142, 180]],
+     t: 'Due singolarità: braccio steso (q₃ = 0°) e braccio ripiegato (q₃ = ±180°). Il limite esclude la prima; la seconda comincia a q₃ = 142°, cioè 38° tra i bracci, ancora dentro i limiti (al limite di 150°: w = 0,024). Angolo tra i bracci = 180° − q₃.'}
+  ];
+  const X0 = 70, W = 860;
+  const deg = v => (v < 0 ? '−' + (-v) : String(v)) + '°';
+  const bar = j => {
+    const x = v => X0 + (v - j.from) / (j.to - j.from) * W;
+    const r = (a, b, cls, y, h) => `<rect class="${cls}" x="${x(a)}" y="${y}" width="${x(b) - x(a)}" height="${h}"/>`;
+    const zones = [
+      r(j.from, j.lo, 'z-stop', 30, 34), r(j.lo, j.lo + 30, 'z-null', 30, 34),
+      r(j.lo + 30, j.hi - 30, 'z-free', 30, 34), r(j.hi - 30, j.hi, 'z-null', 30, 34),
+      r(j.hi, j.to, 'z-stop', 30, 34),
+      `<rect class="z-line" x="${X0}" y="72" width="${W}" height="10"/>`
+    ].concat(j.dls.map(d => r(d[0], d[1], 'z-dls', 72, 10)));
+    const ticks = [j.from, j.lo, j.lo + 30, j.hi - 30, j.hi, j.to];
+    if (j.lo < 0 && j.hi > 0) ticks.push(0);
+    j.dls.forEach(d => { if (d[0] > j.from) ticks.push(d[0]); if (d[1] < j.to) ticks.push(d[1]); });
+    const uniq = [...new Set(ticks)].sort((a, b) => a - b);
+    let last = -1e9, low = false;
+    const labels = uniq.map(v => {
+      low = x(v) - last < 36 && !low;    // a label too close to the previous one goes one line lower
+      last = x(v);
+      return `<line class="tk" x1="${x(v)}" y1="84" x2="${x(v)}" y2="${low ? 106 : 90}"/><text class="s" x="${x(v)}" y="${low ? 120 : 104}" text-anchor="middle">${deg(v)}</text>`;
+    });
+    const marks = j.qr.map(v => `<polygon class="qr" points="${x(v) - 6},20 ${x(v) + 6},20 ${x(v)},29"/>`);
+    const tag = `<text class="m" x="${X0 - 8}" y="52" text-anchor="end">giunto</text><text class="m" x="${X0 - 8}" y="81" text-anchor="end">DLS</text>`;
+    return `<svg class="wide" viewBox="0 0 1000 126" role="img" aria-label="${j.n}: limiti da ${deg(j.lo)} a ${deg(j.hi)}">${zones.join('')}${tag}${labels.join('')}${marks.join('')}</svg>`;
+  };
+  document.getElementById('joints').innerHTML = J.map(j =>
+    `<div class="joint"><h3>${j.n} <span>limiti ${deg(j.lo)} … ${deg(j.hi)}</span></h3><div class="scroll">${bar(j)}</div><p>${j.t}</p></div>`
+  ).join('');
+}
+</script>
+
+</body>
+</html>

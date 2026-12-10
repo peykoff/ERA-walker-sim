@@ -1,4 +1,4 @@
-"""E4. Noise on the joints: open loop vs closed loop.
+"""E2. Noise on the joints: open loop vs closed loop.
 
 The joints do not move exactly as commanded (notebook 6_RobotControl): q = q + qd dt + w,
 w ~ N(0, SIGMA^2) on every joint at every step. The free gripper moves 3 m along the module
@@ -38,7 +38,7 @@ def noisy_move(gain, seed):
 
 
 def run():
-    lines = [f'== E4. Noise on the joints, std {SIGMA:g} rad every 5 ms; the gripper moves {ALONG:g} m'
+    lines = [f'== E2. Noise on the joints, std {SIGMA:g} rad every 5 ms; the gripper moves {ALONG:g} m'
              f' along the module and {RISE:g} m up, {SEEDS} runs each']
     fig, ax = plt.subplots(figsize=(10, 4))
     for name, gain in (('open loop (λ = 0)', 0.0), ('closed loop (λ = 1)', 1.0)):

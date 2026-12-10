@@ -9,7 +9,7 @@ from importlib import import_module
 
 from experiments import RESULTS
 
-NAMES = ('gain', 'feedforward', 'damping', 'noise')
+NAMES = ('gain', 'noise')
 
 
 def main(names):

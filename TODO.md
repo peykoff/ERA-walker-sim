@@ -44,12 +44,11 @@ and the handling of unsuitable postures during the walk.
 ## E. Experiments (table of the final idea)
 
 - [x] 21. Gain: error and stability for different gains and time steps
-- [x] 22. Feedforward: error at the latch with and without it
-- [x] 23. Singularities: pseudo-inverse vs damped pseudo-inverse, stretching the arm
 - [x] 24. Noise on the joints: open loop vs closed loop
 - [x] 29. Plots with matplotlib, and the table of every experiment, in `results/<name>/`
-- 25-28 (latch drift over many steps, reach, transfer, whole task) left out: only the four
-  experiments closest to the course are kept
+- 22 (feedforward on a whole step: E1 already compares with and without it), 23 (singularities:
+  pseudo-inverse vs damped inverse) and 25-28 (latch drift over many steps, reach, transfer, whole
+  task) left out: only the two experiments closest to the course are kept
 
 ## F. Code
 
@@ -67,8 +66,8 @@ and the handling of unsuitable postures during the walk.
 
 - [x] 33. Answer of the professor about the AI-made 3D model (if not accepted, remove the
   "3D meshes" regions and go back to simple cylinders)
-- [ ] 34. Report (max 2 pages): draft in `report/report.typ`, compiles to 2 pages. Left: a new
-  screenshot of the Swift scene (`report/figures/iss_swift.jpg` is the one of v1)
+- [x] 34. Report (max 2 pages): `report/report.typ`, compiles to 2 pages, with a new screenshot
+  of the Swift scene (`report/figures/iss_swift.jpg`)
 - [ ] 35. Presentation (max 10 min): prompt for Claude in PowerPoint in
   `report/presentation_prompt.md`. Left: run it on `report/Era_Walker.pptx`, insert the images,
   record the video (`python main.py cargo --seed 1`), rehearse the timing
@@ -85,7 +84,7 @@ and the handling of unsuitable postures during the walk.
 - 35b (collisions with the rest of the ISS) left out: only the module is checked, said in the report
   as a limit
 - [x] 36. iCorsi forum, if the professor asks for updates there
-- [ ] 37. 11 Dec: commit and push `second-version`, upload code, report and slides on iCorsi
+- [ ] 37. 11 Dec: commit and push `main` (second-version merged into it), upload code, report and slides on iCorsi
 
 
 ## H. Algorithm to find the shortest path

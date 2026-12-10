@@ -91,36 +91,29 @@ model of the ISS with the module in the place of Nauka (@scene).
     caption: [E1. Left: lag $v slash lambda$ without feedforward, almost none with it.
     Right: error of a still reference decays as $|1 - lambda Delta t|^k$, diverges at
     $lambda Delta t = 2.1$.]),
-  figure(image("/results/feedforward/feedforward.png", width: 100%),
-    caption: [E2. One step with $lambda = 1$: feedforward cuts the lag of lift and approach from
-    215 mm to 0.05 mm and the step from 14.0 s to 9.1 s.]),
-  figure(image("/results/damping/damping.png", width: 100%),
-    caption: [E3. Stretching the arm (null space off): near the straight elbow the pseudo-inverse asks
-    8289 rad/s; our damping (only near the singularity) stays below 0.5 rad/s and keeps the
-    0.06 mm accuracy of the pseudo-inverse elsewhere.]),
   figure(image("/results/noise/noise.png", width: 100%),
-    caption: [E4. Noisy joints: open loop drifts (RMS 42.8 mm), closed loop stays at RMS
+    caption: [E2. Noisy joints: open loop drifts (RMS 42.8 mm), closed loop stays at RMS
     8.2 mm (predicted 7.3 mm): only the closed loop can latch.]),
 )
 
-- *Gain and stability (E1).* Without feedforward the gripper lags $v slash lambda$ behind the
-  reference (within 2 % for $lambda >= 2$); the discrete loop is stable only for
-  $lambda Delta t < 2$, exactly as $e_(k+1) = (1 - lambda Delta t) e_k$ predicts.
-- *Feedforward (E2).* Feedback alone reaches the latch 215 mm behind and needs 4.9 s to close
-  it; with feedforward the latch is immediate (0.07 mm).
-- *Singularities (E3).* Damping always on costs accuracy everywhere (up to 79 mm); damping only
-  below a manipulability threshold keeps both bounded speeds and accuracy. Past the straight
-  elbow no method can follow the path: the target is out of reach.
-- *Unsuitable postures.* Without limits the missions took the rolls to ±280° and a pitch to 390°;
-  now every joint stays inside its range (largest pitch 135°, elbow 20°--141°). The elbow limit
-  removes postures, so the higher waypoint is needed: seed 8 takes it 3 times and walks in 5 steps.
-  Past the straight elbow (E3) the real arm would already be stopped by its limit.
+- *Gain and feedforward (E1).* Without feedforward the gripper lags $v slash lambda$ behind a
+  moving reference (within 2 % for $lambda >= 2$): 88 mm at our $lambda = 1$. With feedforward
+  the lag is below 0.011 mm for every gain, so a low gain is enough.
+- *Stability (E1).* The discrete loop is stable only for $lambda Delta t < 2$, exactly as
+  $e_(k+1) = (1 - lambda Delta t) e_k$ predicts; ours is $lambda Delta t = 0.005$.
+- *Open vs closed loop (E2).* In open loop the joint noise adds up like a random walk,
+  $sigma ||J|| sqrt(k)$ (57 mm predicted, 51--112 mm measured); the closed loop keeps it
+  bounded at $sigma ||J|| slash sqrt(lambda Delta t (2 - lambda Delta t))$.
+- *Unsuitable postures.* Without limits the missions took the rolls to ±280° and a pitch to
+  390°; now every joint stays inside its range (largest pitch 134°, elbow 20°--139°). The
+  elbow limit removes postures, so the higher waypoint is needed: seed 8 takes it 3 times and
+  walks in 5 steps.
 
 = 5. Conclusion
 The arm walks and moves cargo on the module with every latch below 1 mm (0.07--0.58 mm), never
 closer than 28 mm to the module and always inside its joint limits. The discrete-time model of
-the course predicts lag, stability and noise almost exactly; feedforward is what makes 1 mm
-latches fast. *Limits:* the joint limits are assumed; the null space changes little in our
+the course predicts lag, stability and noise almost exactly; feedforward removes the lag of the
+moving references, feedback the drift of the joints. *Limits:* the joint limits are assumed; the null space changes little in our
 missions (seed 8: joint margin 11.04° without it, 11.06° with it), since the choice of the inverse kinematics
 solution already keeps the joints away from their limits; collisions are checked only with the
 module, not with the rest of the station; the simulation is kinematic (no dynamics, no

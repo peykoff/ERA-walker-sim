@@ -256,3 +256,11 @@ Experiments 21-27 of `TODO.md` are the same 7 experiments of v1; only 28 (whole 
 - The routing (`planner.py`, `mission.py`, `scenario.py`, `plots.py`) is no longer marked: it is
   outside the course, but Artem wrote it.
 
+## 2026-12-10: Two experiments
+
+- Kept E1 gain (which also compares feedback only with feedback + feedforward) and the noise
+  experiment (open vs closed loop), now E2. Removed the feedforward experiment on a whole step
+  (`experiments/feedforward.py`, `results/feedforward/`), the singularity experiment
+  (`experiments/damping.py`, `results/damping/`) and the log fields only it read (`qd_asked`,
+  `manipulability` in `LoggedController`). The controller is the same: feedforward and damping
+  only near a singularity are still in `Controller`.

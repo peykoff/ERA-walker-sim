@@ -67,8 +67,8 @@ clear the arm lifts to a waypoint twice as high and tries again.
 ### Experiments
 
 ```bash
-python -m experiments                     # the four of them, about 40 s, without Swift
-python -m experiments gain noise          # some of them: gain, feedforward, damping, noise
+python -m experiments                     # both of them, about 25 s, without Swift
+python -m experiments gain                # one of them: gain, noise
 ```
 
 Each prints a table (simulation vs prediction of the theory) and saves it with its figure in
@@ -132,7 +132,7 @@ ERA-walker-sim/
     sim/                 simulation without Swift, for the experiments
       env.py             Env: q = q + qd * dt (+ noise on the joints), same interface as Swift
       log.py             LoggedController: the controller, plus a log of every step
-  experiments/           four comparisons of two strategies (gain, feedforward, damping, noise)
+  experiments/           two comparisons of two strategies (gain, noise)
   results/               output of the runs, one folder per experiment
   report/                report, slides and video
   meshes/, blender/      3D parts of the arm, the module and the ISS, and the Blender scripts that make them
