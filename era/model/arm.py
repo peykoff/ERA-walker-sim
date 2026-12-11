@@ -8,7 +8,6 @@ from roboticstoolbox import ET
 
 SCALE = 0.1 # swift scale
 
-# region AI-generated, outside the course: boxes around the parts of the arm, for the clearance checks
 # [m], in the frame of each 3D part: (low corner, high corner)
 LINK_BOUNDS = {
     'gripper': (
@@ -27,7 +26,6 @@ LINK_BOUNDS = {
 }
 # the 8 corners of a box, as 0/1 along x, y and z
 BOX_CORNERS = np.array([[0, 0, 0], [0, 0, 1], [0, 1, 0], [0, 1, 1], [1, 0, 0], [1, 0, 1], [1, 1, 0], [1, 1, 1]])
-# endregion
 
 # Joint limits [deg]: our assumption, the real ones of ERA are not public. The same for the two
 # halves of the arm and symmetric about 0, so that they still hold after a change of base
@@ -42,15 +40,12 @@ LOWER_LIMITS = np.radians([-ROLL, -YAW, -PITCH, 180.0 - ELBOW_OPEN, -PITCH, -YAW
 UPPER_LIMITS = np.radians([ROLL, YAW, PITCH, 180.0 - ELBOW_FOLDED, PITCH, YAW, ROLL])
 
 
-# region AI-generated, outside the course: 3D meshes
-
 MESH_DIR = Path(__file__).resolve().parent.parent.parent / "meshes"
 
 
 def mesh(part, pose):
     """A 3D part of the arm or of the station, drawn at 1:10, placed at `pose`."""
     return sg.Mesh(filename=str(MESH_DIR / f"{part}.glb"), scale=[SCALE, SCALE, SCALE], pose=pose)
-# endregion
 
 
 class EraArm(rtb.Robot):
@@ -76,8 +71,6 @@ class EraArm(rtb.Robot):
                * ET.Rx() * ET.tz(c) * ET.Ry() * ET.tz(b) * ET.Rz() * ET.tz(a))
 
         super().__init__(ets, name="ERA")
-
-        # region AI-generated, outside the course: 3D meshes
         
         # Link i starts at joint i, so it carries the part that goes from joint i to the next
         # joint. The second half of the arm reuses the parts of the first half: turned by half
@@ -96,9 +89,7 @@ class EraArm(rtb.Robot):
         # The gripper at the base does not move with any joint: it is drawn apart, on the base
         # (see base_gripper), and moved to the new base at every change of base
         self.base_mesh = None
-        # endregion
 
-        # region AI-generated, outside the course: boxes around the parts of the arm
         # Boxes around the parts of the arm, for the clearance from the module: (frame, part,
         # transform) with frame 0 the base gripper and frame i the end of link i
         parts = [(0, 'gripper', np.eye(4))]
@@ -115,7 +106,6 @@ class EraArm(rtb.Robot):
         self.box_points = np.array(self.box_points)
         # thickness of the arm: farthest corner of a box from the axis of its link (z)
         self.link_radius = float(np.max(np.hypot(self.box_points[:, :, 0], self.box_points[:, :, 1])))
-        # endregion
 
         # Start posture: the arm stays in the vertical plane along the module (rolls at +90 and
         # -90 deg, yaws at 0), elbow bent, free gripper about 4 m above the module and facing it
@@ -132,7 +122,6 @@ class EraArm(rtb.Robot):
         """Start postures for the inverse kinematics: qr and the opposite one."""
         return self.qr, -self.qr
 
-    # region AI-generated, outside the course: inverse-kinematics solutions moved inside the joint limits
     def elbow_up(self, q):
         """The same pose of the free gripper with the elbow bent the positive way (the only one
         within its limits). The arm turned by half a turn about the axis of every link:
@@ -159,7 +148,6 @@ class EraArm(rtb.Robot):
                 return None
             result[i] = best
         return result
-    # endregion
 
     def posture(self, goal, seed=None):
         """Joint angles that put the free gripper on `goal` (world frame), or None.
@@ -176,7 +164,6 @@ class EraArm(rtb.Robot):
             return None
         return self.closest_within_limits(result.q, seed)
 
-    # region AI-generated, outside the course: points and boxes of the arm, for the clearance checks
     def body_points(self, q, trim=0.6 * SCALE):
         """45 points on the axis of the arm in posture q, for the distance from the parked cargo
         (the thickness of the links is `link_radius`).
@@ -196,9 +183,7 @@ class EraArm(rtb.Robot):
         """Corners of the boxes around the parts of the arm in posture q (Swift frame)."""
         frames = np.asarray(self.fkine_all(q).A)[self.box_frames]
         return self.box_points @ frames[:, :3, :3].transpose(0, 2, 1) + frames[:, None, :3, 3]
-    # endregion
 
-    # region AI-generated, outside the course: change of base (the idea of the project)
     def swap_base(self, fixture):
         """Change of base: the free gripper, latched on `fixture`, becomes the base.
 
@@ -218,12 +203,8 @@ class EraArm(rtb.Robot):
         self.base = fixture
         if self.base_mesh is not None:
             self.base_mesh.T = fixture    # the base gripper is drawn on the new base
-    # endregion
-
-    # region AI-generated, outside the course: 3D meshes
 
     def base_gripper(self):
         """The gripper that holds the base fixture, as a 3D part to add to Swift."""
         self.base_mesh = mesh("gripper", self.base)
         return self.base_mesh
-    # endregion

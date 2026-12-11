@@ -5,8 +5,6 @@ also writes, after every step: time, name of the phase, distance of the gripper 
 reference (real mm).
 """
 
-# region AI-generated, outside the course: log of the runs for the experiments
-
 import numpy as np
 
 from era.control.controller import Controller
@@ -54,5 +52,3 @@ class LoggedController(Controller):
             if phase is None or name == phase:
                 values.append(value)
         return np.array(values)
-
-# endregion

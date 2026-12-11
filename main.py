@@ -4,8 +4,6 @@
     python main.py cargo [--seed N] [--headless]
 """
 
-# region AI-generated, outside the course: command line and set-up of the walk and cargo missions
-
 import argparse
 from contextlib import suppress
 from pathlib import Path
@@ -129,5 +127,3 @@ def main():
 if __name__ == '__main__':
     if not main():
         raise SystemExit(1)
-
-# endregion

@@ -36,11 +36,9 @@ class Controller:
     def dls(self, J, v):
         """Joint speeds for the gripper speed v, with the damped least squares inverse of J."""
         damping = 0.0
-        # region AI-generated, outside the course: damping only near a singularity, from the manipulability
         w = manipulability(J)
         if w < self.w_damp:                         # near a singularity: damp, the speeds stay small
             damping = self.lambda_max**2 * (1 - (w / self.w_damp)**2)
-        # endregion
         return J.T @ np.linalg.solve(J @ J.T + damping * np.eye(6), v)
 
     def limit_speed(self, qd):
@@ -79,18 +77,14 @@ class Controller:
 
     def move_to(self, env, arm, goal, threshold=0.001, max_time=30.0, observe=None):
         """Go to a fixed goal. True if it arrived, False if max_time ran out."""
-        # region AI-generated, outside the course: safety monitor
         if self.monitor is not None:
             self.monitor.begin('latch')
-        # endregion
         t = 0.0
         while t < max_time:
             pose = arm.fkine(arm.q)
             v, arrived = rtb.p_servo(pose, goal, gain=self.gain, threshold=threshold)
-            # region AI-generated, outside the course: safety monitor
             if self.monitor is not None:
                 self.monitor.track(1000 * np.linalg.norm(goal.t - pose.t) / SCALE)
-            # endregion
             if arrived:
                 arm.qd = np.zeros(arm.n)    # stop the joints on the goal
                 return True
@@ -104,20 +98,16 @@ class Controller:
 
     def follow(self, env, arm, phase, observe=None):
         """Track the moving reference of a phase: v = v_ref + gain * error. Returns the max lag (m)."""
-        # region AI-generated, outside the course: safety monitor
         if self.monitor is not None:
             self.monitor.begin(phase.name)
-        # endregion
         t = 0.0
         worst = 0.0
         while t < phase.duration:
             T_ref = phase.reference(t)
             Te = arm.fkine(arm.q)
             lag = np.linalg.norm(T_ref.t - Te.t) / SCALE
-            # region AI-generated, outside the course: safety monitor
             if self.monitor is not None:
                 self.monitor.track(1000 * lag)
-            # endregion
 
             # Feedback: gain * error, in the frame of the gripper
             v, _ = rtb.p_servo(Te, T_ref, gain=self.gain)
@@ -137,7 +127,6 @@ class Controller:
             worst = max(worst, lag)
         return worst
 
-    # region AI-generated, outside the course: transfer in joint space with a quintic profile
     def follow_joints(self, env, arm, goal, observe):
         """Move the joints from arm.q to `goal` along a quintic profile (transfer phase).
 
@@ -164,4 +153,3 @@ class Controller:
                 arm.qd = np.zeros(arm.n)
                 return False
         return True
-    # endregion

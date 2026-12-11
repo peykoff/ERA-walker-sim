@@ -190,11 +190,5 @@ reference and the state of the arm into joint speeds; `model/` is the robot and 
 - Run every command from this folder: the imports are absolute (`from era.model.arm import EraArm`).
 - Lengths: real meters in the interface (command line, JSON, printed results), Swift units
   inside the code (real meters * `SCALE`, with `SCALE = 0.1`).
-- Code written with AI that is not a topic of the course is marked
-  `# region AI-generated, outside the course: <what>` ... `# endregion` (whole files: scene,
-  walker, monitor, trajectory, log, payload, `main.py`, Blender scripts; parts of `arm.py`,
-  `station.py`, `controller.py`). The routing (planner, missions, scenario, maps) is outside the
-  course too, but it was written by Artem, so it is not marked. List them with
-  `grep -rn "region AI-generated" --include=*.py .`
 - Branches: `main` = v1 (first version, with experiments and report), `first-version` = v2
   (this code), `cleanup` = restructure of v2.

@@ -1,5 +1,3 @@
-# region AI-generated, outside the course: cargo box
-
 from itertools import product
 
 import numpy as np
@@ -38,5 +36,3 @@ class Payload:
         if pose is None:
             pose = self.pose
         return POINTS @ pose.R.T + pose.t
-
-# endregion

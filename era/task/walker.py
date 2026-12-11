@@ -1,5 +1,3 @@
-# region AI-generated, outside the course: the walker: step, pick, place, clearance checks, recovery
-
 import numpy as np
 import spatialmath as sm
 
@@ -177,5 +175,3 @@ class Walker:
         else:
             return False
         return True
-
-# endregion

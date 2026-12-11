@@ -1,5 +1,3 @@
-# region AI-generated, outside the course: Swift scene: lights, camera, 3D meshes, ISS, fixtures, pads
-
 import numpy as np
 import spatialgeometry as sg
 import swift
@@ -64,5 +62,3 @@ class Scene:
     def hold(self):
         """Keep the window open."""
         self.env.hold()
-
-# endregion

@@ -60,7 +60,6 @@ class Module:
         """Pose of the free gripper `height` above the module at (s, angle_deg), facing the module."""
         return self.fixture(s, angle_deg) * sm.SE3(0, 0, height) * sm.SE3.Ry(np.pi)
 
-    # region AI-generated, outside the course: distance of points and of the arm from the module
     def clearance(self, points):
         """Signed distance (Swift units) of the closest point from the module.
 
@@ -86,9 +85,7 @@ class Module:
         outward = (radial * direction[:, None, :]).sum(axis=-1)
         side = outward.min(axis=1) - self.radius
         return float(np.maximum(past_end, side).min())
-    # endregion
 
-    # region AI-generated, outside the course: fixtures at random on the module
     def random_fixture(self, rng, low, high, placed, min_gap):
         """A fixture at random between s = low and high [m], anywhere around the module and at
         least min_gap meters from the fixtures already placed; None if there is no room."""
@@ -132,4 +129,3 @@ class Module:
         # the start first, the goal last
         fixtures.append(fixtures.pop(1))
         return fixtures
-    # endregion

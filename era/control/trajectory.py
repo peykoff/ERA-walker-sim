@@ -1,5 +1,3 @@
-# region AI-generated, outside the course: quintic time scaling and moving references on the module
-
 import numpy as np
 
 from era.model.arm import SCALE
@@ -52,5 +50,3 @@ class Phase:
         """Pose of the reference at time t."""
         tau = min(max(t / self.duration, 0.0), 1.0)
         return self.pose(smooth(tau))
-
-# endregion

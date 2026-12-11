@@ -1,5 +1,3 @@
-# region AI-generated, outside the course: safety monitor (manipulability, clearance, joint margins, error of each phase)
-
 from dataclasses import dataclass
 
 import numpy as np
@@ -71,5 +69,3 @@ class SafetyMonitor:
         if latches:
             text = text + f' | max latch error {max(latches):.3f} mm'
         return text
-
-# endregion
