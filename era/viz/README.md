@@ -11,7 +11,7 @@ Only drawing: the control and the planning do not depend on it.
 
 The arm and the module are drawn with the meshes of `meshes/` (made with the Blender script
 in `blender/`). This code is marked `# region AI-generated, outside the course: 3D meshes`. We asked the
-professor if it is accepted (item 33 of TODO.md): if not, the regions are removed and the arm
+professor if it is accepted: if not, the regions are removed and the arm
 is drawn with simple cylinders.
 
 ## Open points

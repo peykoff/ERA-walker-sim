@@ -104,8 +104,102 @@ ol.small,ul.small{padding-left:20px}ol.small li,ul.small li{margin:6px 0}
 </header>
 
 <nav class="toc band">
-  <a href="#modello">Modello</a><a href="#jacobiano">Jacobiano</a><a href="#svd">SVD</a><a href="#ik">Cinematica inversa</a><a href="#controllo">Controllo</a><a href="#protezioni">Protezioni</a><a href="#singolarita">Singolarità</a><a href="#quintico">Profilo quintico</a><a href="#base">Cambio di base</a><a href="#cassa">Collisioni e cassa</a><a href="#numeri">Numeri e simboli</a>
+  <a href="#pipeline">Pipeline</a><a href="#modello">Modello</a><a href="#jacobiano">Jacobiano</a><a href="#svd">SVD</a><a href="#ik">Cinematica inversa</a><a href="#controllo">Controllo</a><a href="#protezioni">Protezioni</a><a href="#singolarita">Singolarità</a><a href="#quintico">Profilo quintico</a><a href="#base">Cambio di base</a><a href="#cassa">Collisioni e cassa</a><a href="#numeri">Numeri e simboli</a>
 </nav>
+
+<section class="band" id="pipeline">
+  <h2><span class="tag b">la pipeline</span>Cosa succede prima e cosa dopo</h2>
+  <figure>
+    <div class="scroll"><svg class="wide" viewBox="0 0 1200 330" role="img" aria-label="Pipeline: lo scenario dà i fixture, l'IK costruisce il grafo, la BFS sceglie la route, la simulazione senza finestra esegue ogni azione con la macchina a stati; se un'azione fallisce si blocca quell'arco e si rifà la BFS, se passano tutte la route va in Swift." font-family="Hanken Grotesk, system-ui, sans-serif">
+      <defs><marker id="pa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-width="1.5">
+        <rect x="10" y="60" width="150" height="80"/>
+        <rect x="220" y="60" width="170" height="80"/>
+        <rect x="440" y="60" width="150" height="80"/>
+        <rect x="640" y="40" width="360" height="130" style="fill:var(--plane)"/>
+        <rect x="1060" y="60" width="125" height="80" stroke-width="3"/>
+        <rect x="690" y="235" width="260" height="50" stroke-dasharray="6 4"/>
+      </g>
+      <g fill="none" stroke="currentColor" stroke-width="1">
+        <rect x="652" y="95" width="52" height="30"/><rect x="710" y="95" width="52" height="30"/><rect x="768" y="95" width="52" height="30"/>
+        <rect x="826" y="95" width="52" height="30"/><rect x="884" y="95" width="52" height="30"/><rect x="942" y="95" width="52" height="30"/>
+      </g>
+      <g stroke="currentColor" stroke-width="1.5" fill="none" marker-end="url(#pa)">
+        <line x1="160" y1="100" x2="218" y2="100"/>
+        <line x1="390" y1="100" x2="438" y2="100"/>
+        <line x1="590" y1="100" x2="638" y2="100"/>
+        <line x1="1000" y1="100" x2="1058" y2="100"/>
+        <line x1="820" y1="170" x2="820" y2="233" stroke-dasharray="6 4"/>
+        <polyline points="690,260 515,260 515,142" stroke-dasharray="6 4"/>
+      </g>
+      <g fill="currentColor" font-size="14" font-weight="700" text-anchor="middle">
+        <text x="85" y="88">Scenario</text><text x="305" y="88">Grafo</text><text x="515" y="88">BFS</text>
+        <text x="820" y="62">Simulazione senza finestra</text><text x="1122" y="88">Swift</text>
+        <text x="820" y="257">Blocca solo quell'arco</text>
+      </g>
+      <g fill="currentColor" font-size="12" text-anchor="middle">
+        <text x="85" y="108">il seed sceglie</text><text x="85" y="124">fixture, cassa e pad</text>
+        <text x="305" y="108">IK: esiste una postura</text><text x="305" y="124">finale che non tocca?</text>
+        <text x="515" y="108">route con</text><text x="515" y="124">meno azioni</text>
+        <text x="820" y="82">ogni azione = la macchina a stati (slide 4)</text>
+        <text x="1122" y="108">stessa route,</text><text x="1122" y="124">moto identico</text>
+        <text x="820" y="275">e ripianifica</text>
+      </g>
+      <g fill="currentColor" font-size="11" text-anchor="middle">
+        <text x="678" y="114">lift</text><text x="736" y="114">posture</text><text x="794" y="114">transfer</text>
+        <text x="852" y="114">approach</text><text x="910" y="114">latch</text><text x="968" y="114">swap</text>
+        <text x="820" y="152">observe() ogni 5 ms</text>
+      </g>
+      <g font-size="11" style="fill:var(--soft)" text-anchor="middle">
+        <text x="190" y="92">posizioni</text><text x="415" y="92">archi</text><text x="615" y="92">route</text>
+        <text x="1030" y="92">tutte ok</text>
+        <text x="826" y="205" text-anchor="start">azione fallita: contatto o</text>
+        <text x="826" y="220" text-anchor="start">giunto fuori limite → stop</text>
+        <text x="602" y="252">nuova BFS</text>
+        <text x="515" y="300">nessuna route → missione impossibile</text>
+      </g>
+    </svg></div>
+    <figcaption>Il grafo dice solo che la postura finale esiste; la simulazione dice se il moto funziona. Si tiene la prima route che passa tutta, e la stessa route va in Swift.</figcaption>
+  </figure>
+  <div style="height:24px"></div>
+  <div class="cols">
+    <div>
+      <ol>
+        <li><strong>Grafo</strong> (<code>Planner.__init__</code>): per ogni fixture A e ogni altro B, un arco A → B se, stando su A, l'IK trova una <em>postura finale</em> su B che non tocca il modulo (prima un test veloce: i due yaw a distanza ≤ span). Nessun moto simulato. Con la cassa: anche quali pad si raggiungono.</li>
+        <li><strong>BFS</strong> (<code>bfs</code>): <em>una</em> route, quella con meno azioni. Stato = (base, pinza libera, cassa: pad o HELD).</li>
+        <li><strong>Verifica senza finestra</strong> (<code>plan_mission</code>): ogni azione con <code>walker.perform</code> = lift, find posture, transfer, approach, latch, swap. Se un'azione fallisce (contatto o giunto fuori limite), si blocca <em>solo quell'arco</em> e la BFS ricalcola sul grafo rimasto.</li>
+        <li><strong>Swift</strong> (<code>play_mission</code>): la <em>prima</em> route che passa tutta viene rieseguita con la finestra. È deterministica: moto identico a quello verificato.</li>
+      </ol>
+      <p class="fix"><strong>Non</strong> si lanciano tante simulazioni per tenere la migliore, e <strong>non</strong> si scarta il grafo: si blocca l'arco che fallisce e si ripianifica. Il grafo dice solo che la postura finale esiste; la simulazione dice se il moto funziona.</p>
+    </div>
+    <div>
+      <table>
+        <thead><tr><th></th><th>Cos'è</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Reference</strong></td><td>dove la pinza <em>dovrebbe</em> essere: <code>T_ref(t) = phase.reference(t)</code>, funzione del tempo calcolata prima, sul profilo quintico. Non guarda il robot.</td></tr>
+          <tr><td><strong>Simulazione</strong></td><td>dove la pinza <em>è</em>: q ← q + q̇·Δt, posa vera = <code>fkine(q)</code>.</td></tr>
+          <tr><td><strong>Controllore</strong></td><td>ogni 5 ms corregge la differenza tra i due.</td></tr>
+        </tbody>
+      </table>
+      <p style="margin-top:16px"><strong>Un passo di 5 ms</strong> (<code>Controller.follow</code>):</p>
+      <ol class="small">
+        <li>legge T_ref(t) e la sua velocità ẋ* (feedforward)</li>
+        <li>posa vera fkine(q); errore e = reference − posa vera, in {E}</li>
+        <li>q̇ = sat( J⁺<sub>dls</sub>(ẋ* + λe) + (I − J⁺J) q̇₀ )</li>
+        <li><code>env.step(dt)</code>, poi <code>observe()</code>: contatto o giunto fuori limite → stop</li>
+      </ol>
+      <table class="stack">
+        <thead><tr><th>Fase</th><th>Il reference</th></tr></thead>
+        <tbody>
+          <tr><td>Lift, approach</td><td>si muove in cartesiano; a fine fase si ferma e ẋ* = 0</td></tr>
+          <tr><td>Latch</td><td>fermo sul bersaglio, solo feedback finché Σ|e| &lt; 10⁻⁴ (≈ 1 mm)</td></tr>
+          <tr><td>Transfer</td><td>negli angoli: q*(t) = q₀ + s(t/T)·Δq, q̇ = ṡ·Δq + λ(q* − q)</td></tr>
+        </tbody>
+      </table>
+      <p class="small">Feedforward: la pinza si muove insieme al reference; feedback: recupera il ritardo. Errore con feedforward &lt; 0,011 mm, senza 88 mm (E1). <em>"The reference is the plan, the simulation is the real motion, and the controller corrects the difference every 5 ms."</em></p>
+    </div>
+  </div>
+</section>
 
 <section class="band" id="modello">
   <h2><span class="tag c">corso + B1</span>Il modello del braccio</h2>

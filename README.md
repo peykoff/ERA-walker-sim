@@ -101,7 +101,7 @@ so the floor is out of sight.
 
 The station is only drawn: the planner and the controller check only the module, so the arm can
 pass through the rest of the station, above all near the top (s = -6 m is 0.5 m from
-Zvezda). Avoiding it is the next step (item 35b of TODO.md).
+Zvezda). Avoiding it is one of the next steps (see below).
 
 ## Project structure
 
@@ -136,8 +136,6 @@ ERA-walker-sim/
   results/               output of the runs, one folder per experiment
   report/                report, slides and video
   meshes/, blender/      3D parts of the arm, the module and the ISS, and the Blender scripts that make them
-  WORKLOG.md             what was done on the code, why, and what is open
-  TODO.md                list of the tasks of the project
 ```
 
 ## How it works
@@ -164,6 +162,20 @@ In the terms of the course (Sense-Think-Act): `control/` is the "Think" part, it
 reference and the state of the arm into joint speeds; `model/` is the robot and its world;
 `main.py`, `experiments/` and `viz/` run the simulation and show the results.
 
+## Next steps
+
+- **More cargo boxes at once**: the code moves one box; more boxes need the position of every box
+  in the state of the planner and a check of the arm against every parked box.
+- **The real Nauka**: the walk and the cargo on the shape of Nauka and its real fixtures, instead
+  of a plain cylinder with fixtures at random.
+- **Collisions with the whole station**: today only the module is checked; the rest of the ISS is
+  only drawn (simplified shapes from `meshes/iss.glb` in the clearance checks, the graph and the
+  transfer check).
+- **Beyond kinematics**: masses and inertia of the arm and of the box, motor torques, flexible
+  limbs, and the real joint limits of ERA instead of our assumption.
+- **A planner with costs**: Dijkstra or A* on the time of each action instead of the fewest
+  actions of the BFS.
+
 ## Conventions
 
 - Run every command from this folder: the imports are absolute (`from era.model.arm import EraArm`).
@@ -175,6 +187,5 @@ reference and the state of the arm into joint speeds; `model/` is the robot and 
   `station.py`, `controller.py`). The routing (planner, missions, scenario, maps) is outside the
   course too, but it was written by Artem, so it is not marked. List them with
   `grep -rn "region AI-generated" --include=*.py .`
-- `WORKLOG.md` is updated at every working session.
 - Branches: `main` = v1 (first version, with experiments and report), `first-version` = v2
   (this code), `cleanup` = restructure of v2.
