@@ -5,6 +5,15 @@ A simulated arm inspired by the European Robotic Arm (ERA) of the International 
 free gripper onto a fixture and then using it as its new base, and it moves a cargo box between
 pads. Group project of the course Robot Control Applications (SUPSI, fall 2026).
 
+![The arm moves the cargo box on the module, in the place of Nauka on the ISS](report/figures/demo.gif)
+
+Cargo mission, seed 1: 4 actions, 50.4 s of simulated time, every latch below 1 mm (video sped
+up; full quality in [`report/demo.mp4`](report/demo.mp4)).
+
+| Route of the base and of the box | Gain: lag and stability | Noise: open vs closed loop |
+|---|---|---|
+| ![routing](results/routing.png) | ![gain](results/gain/gain.png) | ![noise](results/noise/noise.png) |
+
 ## Install
 
 ```bash
